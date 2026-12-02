@@ -5163,7 +5163,7 @@ async function loadPreMarketSingles() {
  const clsVar = pre?.variacaoPct > 0 ? 'pos' : pre?.variacaoPct < 0 ? 'neg' : '';
  const nome = (document.querySelector(`#${s.val}`)?.closest('.ntnb-cell')?.querySelector('.rname')?.textContent) || s.t;
  return `<div class="pm-linha">
- <div><div class="pm-nome">${escapeHtml(nome)}</div><div class="pm-tick">fech. ant. ${c?.fechamentoAnterior != null ? num(c.fechamentoAnterior, 2) : '—'}</div></div>
+ <div><div class="pm-nome">${escapeHtml(nome)}</div><div class="pm-tick">ref. ${pre?.referencia != null ? num(pre.referencia, 2) : (c?.regular?.preco != null ? num(c.regular.preco, 2) : '—')}</div></div>
  <div class="pm-val">${pre ? num(pre.preco, 2) : '<span class="pm-sem">sem dado</span>'}</div>
  <div class="pm-val ${clsVar}">${pre?.variacaoPct != null ? pct(pre.variacaoPct) : ''}</div>
  <div class="pm-hora">${pre ? pmHora(pre.hora) : ''}</div>

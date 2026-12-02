@@ -95,27 +95,47 @@ async function handleQuote(tickers, res) {
   if (!r.ok) throw new Error(`Yahoo ${r.status}`);
   const d = await r.json();
 
-  const cotacoes = (d?.quoteResponse?.result || []).map((q) => ({
-    ticker: q.symbol,
-    nome: q.shortName || q.symbol,
-    estado: q.marketState || null, // PRE | REGULAR | POST | POSTPOST | CLOSED
-    temPrePos: q.hasPrePostMarketData === true,
-    fechamentoAnterior: q.regularMarketPreviousClose ?? null,
-    regular: { preco: q.regularMarketPrice ?? null, hora: q.regularMarketTime ?? null },
-    pre: q.preMarketPrice != null ? {
+  // A REFERÊNCIA da variação é DERIVADA do próprio par (preço, variação) que o Yahoo mandou,
+  // em vez de lida de um campo separado. Motivo concreto: o significado dos campos muda com a
+  // fase do pregão. Durante o pré-mercado, `regularMarketPrice` é o fechamento de ONTEM e
+  // `regularMarketPreviousClose` é o de ANTEONTEM — mostrar este último ao lado de uma variação
+  // calculada contra aquele produzia linhas impossíveis (preço de pré ACIMA da referência com
+  // variação negativa, visto ao vivo em 02/12/2026 com NVDA, SMH, MSFT e GOOGL).
+  // Derivando, o trio referência/preço/variação fecha a conta sempre, em qualquer fase.
+  const referenciaDe = (preco, variacao, fallback) =>
+    (preco != null && variacao != null ? preco - variacao : fallback ?? null);
+
+  const cotacoes = (d?.quoteResponse?.result || []).map((q) => {
+    const pre = q.preMarketPrice != null ? {
       preco: q.preMarketPrice,
       variacao: q.preMarketChange ?? null,
       // Diferente do quoteSummary (que manda fração), aqui já vem em pontos percentuais.
       variacaoPct: q.preMarketChangePercent ?? null,
       hora: q.preMarketTime ?? null,
-    } : null,
-    pos: q.postMarketPrice != null ? {
+      referencia: referenciaDe(q.preMarketPrice, q.preMarketChange, q.regularMarketPrice),
+    } : null;
+
+    const pos = q.postMarketPrice != null ? {
       preco: q.postMarketPrice,
       variacao: q.postMarketChange ?? null,
       variacaoPct: q.postMarketChangePercent ?? null,
       hora: q.postMarketTime ?? null,
-    } : null,
-  }));
+      referencia: referenciaDe(q.postMarketPrice, q.postMarketChange, q.regularMarketPrice),
+    } : null;
+
+    return {
+      ticker: q.symbol,
+      nome: q.shortName || q.symbol,
+      estado: q.marketState || null, // PRE | REGULAR | POST | POSTPOST | CLOSED
+      temPrePos: q.hasPrePostMarketData === true,
+      // Mantido pra quem já lia daqui, mas NÃO use como base da variação de pré/pós — use o
+      // `referencia` de dentro de `pre`/`pos`.
+      fechamentoAnterior: q.regularMarketPreviousClose ?? null,
+      regular: { preco: q.regularMarketPrice ?? null, hora: q.regularMarketTime ?? null },
+      pre,
+      pos,
+    };
+  });
 
   return res.json({ capturadoEm: Date.now(), cotacoes });
 }
