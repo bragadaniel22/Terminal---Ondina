@@ -3,8 +3,12 @@
 // - "Controle Duration 2": foto do dia por papel (nome, ISIN, banco/dealer, volume, bid yield,
 //   cupom, duration, spread over treasury).
 // - "Bid Yield": histórico diário de bid yield por papel (~5 anos).
-// - "Preços": histórico diário de preço (bid close) por papel — só ~58 dos papéis de
-//   "Bid Yield" têm série aqui ainda (faltam os papéis internacionais mais recentes).
+// - "Preços FactSet": histórico diário de preço (bid close) por papel — FONTE ATUAL do preço
+//   (o Daniel trocou a origem dos preços pra FactSet; cada bloco tem o ID FactSet "<ISIN>-MTXX"
+//   na linha 2). Só tem série pros papéis que já ganharam esse ID; os demais ficam com o bloco
+//   vazio, e pra esses o histórico cai na aba antiga "Preços" (abaixo) até o ID ser preenchido.
+//   A FactSet vem com 1 dia de atraso (último ponto = D-1).
+// - "Preços" (reserva): a aba antiga de preços — só ~58 dos papéis de "Bid Yield" têm série.
 // - "Treasury": histórico diário de yield de treasuries americanos por vencimento (3M/6M/1Y/
 //   2Y/3Y/5Y/7Y/10Y) — pra comparar com o yield do papel na mesma data.
 //
@@ -31,7 +35,7 @@
 // pelo texto na linha 1); dataStartRow é o que de fato importa pra achar onde os dados começam.
 const BLOCK_SHEETS = {
   yield: { sheet: 'Bid Yield', dataStartRow: 5, valueField: 'value' },
-  price: { sheet: 'Preços', dataStartRow: 4, valueField: 'value' },
+  price: { sheet: 'Preços FactSet', fallbackSheet: 'Preços', dataStartRow: 4, valueField: 'value' },
   treasury: { sheet: 'Treasury', dataStartRow: 5, valueField: 'value' },
 };
 
@@ -152,9 +156,7 @@ function handleSnapshot(wb, res) {
 // Genérico pras três abas de histórico em bloco: blocos de 3 colunas (rótulo | valor | vazio)
 // a partir da coluna A, rótulo (nome do papel ou vencimento do treasury) na linha 1, alinhado
 // com a coluna de valor (não a de timestamp). Casa por texto exato (trim).
-function findBlockSeries(wb, sheetKey, label) {
-  const cfg = BLOCK_SHEETS[sheetKey];
-  const ws = wb.Sheets[cfg.sheet];
+function readBlockSeries(ws, cfg, label) {
   if (!ws) return null;
   const target = String(label).trim();
   const MAX_BLOCKS = 90; // folga generosa sobre o nº de blocos atual de qualquer uma das abas
@@ -179,6 +181,23 @@ function findBlockSeries(wb, sheetKey, label) {
   return null;
 }
 
+// Devolve { series, sheet } (sheet = aba de onde a série realmente veio) ou null se o nome não
+// existe em nenhuma aba. Quando a aba principal tem o bloco mas ele está VAZIO (papel ainda sem
+// ID FactSet) e existe `fallbackSheet`, usa a série dela — senão o papel perderia o gráfico de
+// preço que já tinha só por a FactSet ainda não cobri-lo. Se nem o fallback tiver dado, devolve
+// a série vazia da principal (mesmo comportamento de antes pra papel sem histórico).
+function findBlockSeries(wb, sheetKey, label) {
+  const cfg = BLOCK_SHEETS[sheetKey];
+  const primary = readBlockSeries(wb.Sheets[cfg.sheet], cfg, label);
+  if (primary && primary.length) return { series: primary, sheet: cfg.sheet };
+  if (cfg.fallbackSheet) {
+    const fb = readBlockSeries(wb.Sheets[cfg.fallbackSheet], cfg, label);
+    if (fb && fb.length) return { series: fb, sheet: cfg.fallbackSheet };
+    if (primary == null && fb != null) return { series: fb, sheet: cfg.fallbackSheet };
+  }
+  return primary == null ? null : { series: primary, sheet: cfg.sheet };
+}
+
 // Alguns papéis são o MESMO bond que outro, só cotado por dealer diferente (mesma linha em
 // "Controle Duration 2" duplicada, mesmo ISIN — ver comentário em handleSnapshot), mas não têm
 // bloco próprio nas abas de histórico. Curado manualmente pelo Daniel um a um (não é regra
@@ -191,12 +210,13 @@ const HISTORY_NAME_ALIASES = {
 function handleHistory(wb, kind, key, res) {
   if (!key) return res.status(400).json({ error: `parâmetro "${kind === 'treasury' ? 'maturity' : 'name'}" obrigatório` });
   const resolvedKey = (kind === 'yield' || kind === 'price') ? (HISTORY_NAME_ALIASES[key] || key) : key;
-  const series = findBlockSeries(wb, kind, resolvedKey);
-  if (series == null) {
+  const found = findBlockSeries(wb, kind, resolvedKey);
+  if (found == null) {
     const sheet = BLOCK_SHEETS[kind].sheet;
     return res.json({ history: [], warning: `não encontrado na aba "${sheet}"` });
   }
-  return res.json({ history: series });
+  // `source` diz de que aba a série veio (útil pra saber quais papéis ainda caem na aba antiga).
+  return res.json({ history: found.series, source: found.sheet });
 }
 
 export default async function handler(req, res) {

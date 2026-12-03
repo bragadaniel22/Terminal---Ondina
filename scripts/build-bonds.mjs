@@ -24,9 +24,11 @@ const XLSX_PATH = path.join(RAIZ, 'Bonds Terminal.xlsx');
 const SAIDA_DIR = path.join(RAIZ, 'data');
 const SAIDA = path.join(SAIDA_DIR, 'bonds.json');
 
-// As quatro abas que api/bonds.js lê. Qualquer aba nova usada lá precisa entrar aqui também,
+// As abas que api/bonds.js lê. Qualquer aba nova usada lá precisa entrar aqui também,
 // senão o handler não a encontra no JSON (e cai no fallback do xlsx, só mais lento).
-const ABAS = ['Controle Duration 2', 'Bid Yield', 'Preços', 'Treasury'];
+// "Preços FactSet" é a fonte atual do histórico de preço; "Preços" segue como reserva pros
+// papéis que ainda não têm ID FactSet.
+const ABAS = ['Controle Duration 2', 'Bid Yield', 'Preços FactSet', 'Preços', 'Treasury'];
 
 if (!existsSync(XLSX_PATH)) {
   console.log('build-bonds: "Bonds Terminal.xlsx" não encontrada — pulando (api/bonds.js lê o xlsx direto).');
