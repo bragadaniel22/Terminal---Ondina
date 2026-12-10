@@ -398,8 +398,24 @@
  .pm-badge.aberto { background: #dcfce7; color: #166534; }
  .pm-badge.pre { background: var(--accent-soft-2); color: var(--accent); }
  .pm-badge.fechado { background: var(--page); color: var(--dim); border: 1px solid var(--border); }
+ .pm-add { display: flex; align-items: center; gap: 8px; padding: 6px 14px 10px; flex-wrap: wrap; }
+ .pm-add input {
+ font-family: var(--mono); font-size: 12px; text-transform: uppercase; width: 220px; max-width: 100%;
+ padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--page); color: var(--text);
+ }
+ .pm-add button {
+ font-family: var(--sans); font-size: 11px; font-weight: 700; padding: 5px 12px; cursor: pointer;
+ border: 1px solid var(--border); border-radius: 6px; background: var(--accent-soft-2); color: var(--accent);
+ }
+ .pm-msg { font-family: var(--sans); font-size: 10.5px; color: var(--dim); }
+ .pm-msg.err { color: #b91c1c; }
+ .pm-x {
+ border: none; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--dim); padding: 2px 6px;
+ }
+ .pm-x:hover { color: #b91c1c; }
+ .pm-extra { font-size: 9px; font-weight: 600; color: var(--accent); margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; }
  .pm-linha {
- display: grid; grid-template-columns: 1fr 100px 110px 92px;
+ display: grid; grid-template-columns: 1fr 100px 110px 92px 28px;
  align-items: center; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--border);
  }
  .pm-linha.cab {
@@ -412,7 +428,7 @@
  .pm-sem { color: var(--dim); font-weight: 400; }
  .pm-hora { font-family: var(--mono); font-size: 10px; color: var(--dim); text-align: right; }
  @media (max-width: 640px) {
- .pm-linha { grid-template-columns: 1fr 86px 90px; }
+ .pm-linha { grid-template-columns: 1fr 86px 90px 28px; }
  .pm-linha > :nth-child(4) { display: none; }
  }
 
@@ -1098,6 +1114,11 @@
  <div class="pm-topo">
  <div id="pm-estado" class="pm-estado"></div>
  <div id="pm-quando" class="co-quando"></div>
+ </div>
+ <div class="pm-add">
+ <input id="pm-input" type="text" placeholder="Adicionar ativo (ex.: TSLA, AMD)" maxlength="60" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')pmAdicionar()">
+ <button type="button" onclick="pmAdicionar()">Adicionar</button>
+ <span id="pm-msg" class="pm-msg"></span>
  </div>
  <div id="pm-lista"></div>
  </div>
@@ -5137,6 +5158,57 @@ const pmHora = (ts) => (ts
  ? new Date(ts * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
  : '—');
 
+// Ativos extras na visão de pré-mercado. Ficam em sessionStorage DE PROPÓSITO: sobrevivem a um
+// F5, mas somem quando a aba/janela do terminal é fechada — ao reabrir, a lista volta ao que
+// era (só os SINGLES). Não usar localStorage aqui, que persistiria pra sempre.
+const PM_EXTRAS_KEY = 'pmExtras';
+const PM_EXTRAS_MAX = 30;
+
+function pmLerExtras() {
+ try {
+ const a = JSON.parse(sessionStorage.getItem(PM_EXTRAS_KEY) || '[]');
+ return Array.isArray(a) ? a.filter(t => typeof t === 'string') : [];
+ } catch (e) { return []; }
+}
+function pmSalvarExtras(a) {
+ try { sessionStorage.setItem(PM_EXTRAS_KEY, JSON.stringify(a)); } catch (e) { /* storage bloqueado: segue só em memória nesta carga */ }
+}
+function pmMsg(txt, erro) {
+ const el = document.getElementById('pm-msg');
+ el.textContent = txt || '';
+ el.className = 'pm-msg' + (erro ? ' err' : '');
+}
+
+function pmAdicionar() {
+ const input = document.getElementById('pm-input');
+ const novos = input.value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+ if (!novos.length) return;
+ const extras = pmLerExtras();
+ const existentes = new Set([...SINGLES.map(s => s.t.toUpperCase()), ...extras]);
+ const invalidos = [], repetidos = [];
+ let cheio = false;
+ for (const t of novos) {
+ if (!/^[A-Z0-9.\-^=]{1,15}$/.test(t)) { invalidos.push(t); continue; }
+ if (existentes.has(t)) { repetidos.push(t); continue; }
+ if (extras.length >= PM_EXTRAS_MAX) { cheio = true; continue; }
+ extras.push(t); existentes.add(t);
+ }
+ pmSalvarExtras(extras);
+ input.value = '';
+ const avisos = [];
+ if (invalidos.length) avisos.push(`ticker inválido: ${invalidos.join(', ')}`);
+ if (repetidos.length) avisos.push(`já está na lista: ${repetidos.join(', ')}`);
+ if (cheio) avisos.push(`limite de ${PM_EXTRAS_MAX} ativos extras`);
+ pmMsg(avisos.join(' · '), avisos.length > 0);
+ loadPreMarketSingles();
+}
+
+function pmRemover(t) {
+ pmSalvarExtras(pmLerExtras().filter(x => x !== t));
+ pmMsg('');
+ loadPreMarketSingles();
+}
+
 async function loadPreMarketSingles() {
  const lista = document.getElementById('pm-lista');
  const estadoEl = document.getElementById('pm-estado');
@@ -5144,7 +5216,8 @@ async function loadPreMarketSingles() {
  lista.innerHTML = '<div class="pm-linha"><div class="pm-nome dim2">carregando…</div></div>';
 
  try {
- const tickers = SINGLES.map(s => s.t).join(',');
+ const extras = pmLerExtras();
+ const tickers = [...SINGLES.map(s => s.t), ...extras].join(',');
  const r = await apiFetch(`/api/yahoo?quote=1&t=${encodeURIComponent(tickers)}`, 15000);
  const d = await r.json();
  if (d.error) throw new Error(d.error);
@@ -5170,10 +5243,27 @@ async function loadPreMarketSingles() {
  </div>`;
  }).join('');
 
+ // Extras adicionados pelo usuário nesta sessão, logo abaixo dos SINGLES, com botão de remover.
+ const linhasExtras = extras.map(t => {
+ const c = porTicker.get(t);
+ const pre = c?.pre;
+ const clsVar = pre?.variacaoPct > 0 ? 'pos' : pre?.variacaoPct < 0 ? 'neg' : '';
+ const ref = pre?.referencia != null ? num(pre.referencia, 2) : (c?.regular?.preco != null ? num(c.regular.preco, 2) : '—');
+ const valor = !c ? '<span class="pm-sem">não encontrado</span>'
+ : pre ? num(pre.preco, 2) : '<span class="pm-sem">sem dado</span>';
+ return `<div class="pm-linha">
+ <div><div class="pm-nome">${escapeHtml(c?.nome || t)}<span class="pm-extra">extra</span></div><div class="pm-tick">${escapeHtml(t)} · ref. ${ref}</div></div>
+ <div class="pm-val">${valor}</div>
+ <div class="pm-val ${clsVar}">${pre?.variacaoPct != null ? pct(pre.variacaoPct) : ''}</div>
+ <div class="pm-hora">${pre ? pmHora(pre.hora) : ''}</div>
+ <button type="button" class="pm-x" title="Remover" data-t="${escapeHtml(t)}" onclick="pmRemover(this.dataset.t)">×</button>
+ </div>`;
+ }).join('');
+
  lista.innerHTML = `<div class="pm-linha cab">
  <div>Ativo</div><div style="text-align:right">Pré-mercado</div>
- <div style="text-align:right">Variação</div><div style="text-align:right">Hora</div>
- </div>` + linhas;
+ <div style="text-align:right">Variação</div><div style="text-align:right">Hora</div><div></div>
+ </div>` + linhas + linhasExtras;
  } catch (e) {
  lista.innerHTML = '<div class="pm-linha"><div class="pm-nome err">erro ao carregar o pré-mercado</div></div>';
  console.error('pré-mercado', e);
