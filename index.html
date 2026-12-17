@@ -218,7 +218,9 @@
  .pf-card .pf-val { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--bright); margin-bottom: 4px; }
  .pf-card .pf-stat { font-family: var(--sans); font-size: 10.5px; font-weight: 600; color: var(--dim); margin-top: 2px; }
  .pf-charts { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
- .pf-chart-box canvas { height: 340px !important; }
+ /* Só o scatter (Chart.js): os gráficos de linha (Lightweight Charts) usam vários <canvas> internos
+ que NÃO podem ter altura forçada — a altura deles vem de .pf-chart-box .tf-chart. */
+ #pf-scatter-chart { height: 340px !important; }
  .pf-chart-title { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: .2px; color: var(--ink); margin-bottom: 12px; text-transform: none; }
  .pf-card { cursor: pointer; transition: opacity .15s, background .15s; }
  .pf-card:hover { background: var(--page); }
@@ -585,9 +587,45 @@
  .modal-chart-box { position: relative; height: 360px; }
  .modal-status {
  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
- font-family: var(--sans); font-size: 11px; color: var(--dim); pointer-events: none; z-index: 1; letter-spacing: .2px;
+ font-family: var(--sans); font-size: 11px; color: var(--dim); pointer-events: none; z-index: 5; letter-spacing: .2px;
  }
- #modal-chart { height: 360px !important; }
+ .modal-status:empty { display: none; }
+
+ /* GRÁFICOS (Lightweight Charts — ver tfCriar no JS) */
+ .modal-box.chart-modal { width: min(1180px, 96vw); }
+ .chart-modal .modal-chart-box { height: clamp(320px, 62vh, 620px); }
+ .tf-chart { position: absolute; inset: 0; }
+ .pf-chart-box .tf-chart { position: relative; inset: auto; height: 340px; }
+ .tf-host { position: absolute; inset: 0; }
+ .tf-legenda {
+ position: absolute; top: 2px; left: 4px; right: 80px; z-index: 3; pointer-events: none;
+ display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px;
+ font-family: var(--mono); font-size: 11.5px; color: var(--text);
+ }
+ .tf-leg-data { color: var(--dim); font-weight: 600; }
+ .tf-leg-item b { font-weight: 700; color: var(--bright); }
+ .tf-leg-item i, .tf-med-box i {
+ display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0;
+ }
+ .tf-carregando {
+ position: absolute; top: 4px; right: 80px; z-index: 4; display: none;
+ font-family: var(--sans); font-size: 10.5px; color: var(--dim);
+ background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px;
+ }
+ .tf-carregando.on { display: block; }
+ .tf-medida { position: absolute; inset: 0; z-index: 2; pointer-events: none; display: none; }
+ .tf-med-faixa {
+ position: absolute; top: 0; background: rgba(29,78,216,.08);
+ border-left: 1px dashed rgba(29,78,216,.55); border-right: 1px dashed rgba(29,78,216,.55);
+ }
+ .tf-med-box {
+ position: absolute; top: 34px; white-space: nowrap;
+ background: rgba(255,255,255,.97); border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 10px;
+ font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--text);
+ box-shadow: 0 8px 22px rgba(15,23,42,.13);
+ }
+ .tf-med-cab { color: var(--dim); font-size: 10.5px; margin-bottom: 2px; }
+ .tf-dica { font-family: var(--sans); font-size: 10px; color: var(--dim); margin-top: 8px; letter-spacing: .1px; }
 
  .sources-box { width: min(620px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
  .sources-body { overflow-y: auto; padding-right: 6px; }
@@ -659,9 +697,10 @@
  .pf-cards { grid-template-columns: repeat(2, 1fr); }
  .pf-card { border-right: none; border-bottom: 1px solid var(--border); }
  .pf-range, .modal-range { flex-wrap: wrap; }
- .pf-chart-box canvas { height: 260px !important; }
- #modal-chart { height: 260px !important; }
- .modal-chart-box { height: 260px; }
+ #pf-scatter-chart { height: 260px !important; }
+ .pf-chart-box .tf-chart { height: 260px; }
+ .modal-chart-box, .chart-modal .modal-chart-box { height: 300px; }
+ .tf-legenda { font-size: 10.5px; right: 60px; }
  .modal-box { width: 95vw; padding: 16px; }
  .modal-header { flex-direction: column; align-items: flex-start; gap: 6px; }
  .modal-title { font-size: 11.5px; }
@@ -672,6 +711,9 @@
 
  </style>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<!-- Gráficos de série temporal: TradingView Lightweight Charts (Apache-2.0). Versão fixa de
+     propósito — atualizar só testando, a API muda entre versões maiores. Ver tfCriar(). -->
+<script defer src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
 
@@ -1145,7 +1187,7 @@
  <div class="pf-charts">
  <div class="pf-chart-box">
  <div class="pf-chart-title">Desempenho Relativo · base 100</div>
- <canvas id="pf-line-chart"></canvas>
+ <div id="pf-line-chart" class="tf-chart"></div>
  </div>
  <div class="pf-chart-box">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -1302,7 +1344,7 @@
 </div>
 
 <div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this) closeChart()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeChart()"></button>
  <div class="modal-header">
  <div class="modal-title" id="modal-title">—</div>
@@ -1322,13 +1364,14 @@
  <div class="modal-compare" id="modal-compare-bar"></div>
  <div class="modal-chart-box">
  <div class="modal-status" id="modal-chart-status"></div>
- <canvas id="modal-chart"></canvas>
+ <div id="modal-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  </div>
 </div>
 
 <div class="modal-overlay" id="ntnb-history-overlay" onclick="if(event.target===this) closeNtnbHistory()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeNtnbHistory()"></button>
  <div class="modal-header">
  <div class="modal-title" id="ntnb-history-title">NTN-B · Histórico de Taxas (IPCA+)</div>
@@ -1347,14 +1390,15 @@
  </div>
  <div class="modal-chart-box">
  <div class="modal-status" id="ntnb-history-status"></div>
- <canvas id="ntnb-history-chart"></canvas>
+ <div id="ntnb-history-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  <div class="dim2" id="ntnb-history-gaps" style="font-size:10.5px; margin-top:8px; line-height:1.5;"></div>
  </div>
 </div>
 
 <div class="modal-overlay" id="di-history-overlay" onclick="if(event.target===this) closeDiHistory()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeDiHistory()"></button>
  <div class="modal-header">
  <div class="modal-title" id="di-history-title">—</div>
@@ -1373,13 +1417,14 @@
  </div>
  <div class="modal-chart-box">
  <div class="modal-status" id="di-history-status"></div>
- <canvas id="di-history-chart"></canvas>
+ <div id="di-history-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  </div>
 </div>
 
 <div class="modal-overlay" id="treasury-history-overlay" onclick="if(event.target===this) closeTreasuryHistory()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeTreasuryHistory()"></button>
  <div class="modal-header">
  <div class="modal-title" id="treasury-history-title">—</div>
@@ -1398,13 +1443,14 @@
  </div>
  <div class="modal-chart-box">
  <div class="modal-status" id="treasury-history-status"></div>
- <canvas id="treasury-history-chart"></canvas>
+ <div id="treasury-history-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  </div>
 </div>
 
 <div class="modal-overlay" id="bonds-history-overlay" onclick="if(event.target===this) closeBondsHistory()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeBondsHistory()"></button>
  <div class="modal-header">
  <div class="modal-title" id="bonds-history-title">—</div>
@@ -1441,13 +1487,14 @@
  </div>
  <div class="modal-chart-box">
  <div class="modal-status" id="bonds-history-status"></div>
- <canvas id="bonds-history-chart"></canvas>
+ <div id="bonds-history-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  </div>
 </div>
 
 <div class="modal-overlay" id="etf-history-overlay" onclick="if(event.target===this) closeEtfHistory()">
- <div class="modal-box">
+ <div class="modal-box chart-modal">
  <button class="modal-close" onclick="closeEtfHistory()"></button>
  <div class="modal-header">
  <div class="modal-title" id="etf-history-title">—</div>
@@ -1467,8 +1514,9 @@
  </div>
  <div class="modal-chart-box">
  <div class="modal-status" id="etf-history-status"></div>
- <canvas id="etf-history-chart"></canvas>
+ <div id="etf-history-chart" class="tf-chart"></div>
  </div>
+ <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
  </div>
 </div>
 
@@ -2105,161 +2153,104 @@ function renderTreasuryYield(d, fromCache, pfx) {
  setSub(pfx+'-sub', 'CNBC · Tesouro EUA' + (fromCache ? ' · cache' : '') + src);
 }
 
-// ── DI Futuro · gráfico de histórico ─────────────────────────────────────────
-// O TradingView devolve ~500 barras diárias (≈2 anos) num único request via protocolo
-// WebSocket (api/di-history.js) — diferente do NTN-B (que busca dia a dia na ANBIMA), aqui
-// buscamos uma vez por símbolo e só fatiamos localmente pro range escolhido, sem bater de
-// novo na API a cada clique de botão.
-let diHistoryChart = null;
-let diHistorySymbol = null;
-const diHistoryCache = {}; // symbol -> [{date, value}, ...] (histórico completo já buscado)
+// ── Cabeçalho dos modais de gráfico: variação DENTRO da janela visível ──────────
+// Acompanha os botões de período e também zoom/arrasto feitos à mão no gráfico. `recolorir`
+// pinta a linha principal de verde/vermelho conforme o sinal, como era antes.
+const TF_VERDE = '#0a9b58', TF_VERMELHO = '#d92d3f';
+function tfRecolorir(s, positivo) {
+ const cor = positivo ? TF_VERDE : TF_VERMELHO;
+ if (s.def.cor !== cor) { s.def.cor = cor; s.api.applyOptions({ color: cor }); }
+}
+// Taxas (DI, Treasury, NTN-B, yield de bond): diferença em pontos percentuais.
+function tfCabecalhoPp(chgId, { recolorir = false } = {}) {
+ return (ss) => {
+ const s = ss[0];
+ if (!s?.primeiro || !s?.ultimo) { setC(chgId, '', ''); return; }
+ const d = s.ultimo.value - s.primeiro.value;
+ setC(chgId, `${d >= 0 ? '+' : ''}${num(d, 2)} p.p.`, d >= 0 ? 'pos' : 'neg');
+ if (recolorir) tfRecolorir(s, d >= 0);
+ };
+}
 
+// ── DI Futuro e Treasury · gráfico de histórico ────────────────────────────────
+// O TradingView devolve ~500 barras diárias (≈2 anos) num único request — buscamos uma vez por
+// símbolo e os botões (1M, 3M…) só mudam a janela visível, sem bater de novo na API.
+// DI e Treasury têm modais e endpoints próprios (mesmo raciocínio de separar api/b3.js de
+// api/treasury.js), mas o desenho do gráfico é o mesmo, por isso a função comum abaixo.
+const diHistoryCache = {}; // symbol -> [{date, value}, ...] (histórico completo já buscado)
+const treasuryHistoryCache = {};
+
+async function carregarHistoricoTaxa({ prefixo, simbolo, atual, cache, url, days }) {
+ document.querySelectorAll(`#${prefixo}-overlay .range-btn`).forEach(b => b.classList.toggle('active', b.dataset.r === String(days)));
+ const statusEl = document.getElementById(`${prefixo}-status`);
+ const g = tfGrafico(`${prefixo}-chart`, {
+ fmt: v => `${num(v, 2)}%`, unidade: 'pp',
+ aoMudarJanela: tfCabecalhoPp(`${prefixo}-chg`, { recolorir: true }),
+ });
+ const janela = { pontos: days };
+ if (g.chave === simbolo) { g.janela(janela); return; } // já carregado: só muda a janela
+ statusEl.textContent = '';
+ g.limpar();
+ g.chave = null;
+ document.getElementById(`${prefixo}-last`).textContent = '';
+ setC(`${prefixo}-chg`, '', '');
+ g.carregando(true);
+ try {
+ if (!cache[simbolo]) {
+ const r = await fetch(url);
+ const d = await r.json();
+ if (d.error) throw new Error(d.error);
+ if (!d.history?.length) throw new Error('sem histórico');
+ cache[simbolo] = d.history;
+ }
+ if (atual() !== simbolo) return; // trocou de papel enquanto buscava
+ const full = cache[simbolo];
+ document.getElementById(`${prefixo}-last`).textContent = `${num(full[full.length - 1].value, 2)}%`;
+ g.definir([{ nome: '', cor: TF_VERDE, dados: tfPontos(full.map(h => ({ t: h.date, v: h.value }))) }], { janela });
+ g.chave = simbolo;
+ } catch (e) {
+ if (atual() !== simbolo) return;
+ statusEl.textContent = 'erro ao carregar';
+ console.error(`${prefixo}`, e);
+ } finally {
+ g.carregando(false);
+ }
+}
+
+let diHistorySymbol = null;
 function openDiHistory(symbol, label) {
  diHistorySymbol = symbol;
  document.getElementById('di-history-title').textContent = `${label} · Histórico`;
  document.getElementById('di-history-overlay').classList.add('active');
  loadDiHistory(65);
 }
-
 function closeDiHistory() {
  document.getElementById('di-history-overlay')?.classList.remove('active');
 }
-
-async function loadDiHistory(days) {
- document.querySelectorAll('#di-history-overlay .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === String(days)));
- const statusEl = document.getElementById('di-history-status');
- const lastEl = document.getElementById('di-history-last');
- const chgEl = document.getElementById('di-history-chg');
- statusEl.textContent = 'carregando…';
-
- try {
- if (!diHistoryCache[diHistorySymbol]) {
- const r = await fetch(`/api/b3?s=${diHistorySymbol}&history=1`);
- const d = await r.json();
- if (d.error) throw new Error(d.error);
- if (!d.history?.length) throw new Error('sem histórico');
- diHistoryCache[diHistorySymbol] = d.history;
- }
- const full = diHistoryCache[diHistorySymbol];
- const history = full.slice(-days);
- statusEl.textContent = '';
-
- const labels = history.map(h => fmtDate(new Date(h.date * 1000)));
- const prices = history.map(h => h.value);
- const first = prices[0], last = prices[prices.length - 1];
- const chg = last - first;
- lastEl.textContent = `${num(last, 2)}%`;
- setC('di-history-chg', `${chg >= 0 ? '+' : ''}${num(chg, 2)} p.p.`, chg >= 0 ? 'pos' : 'neg');
-
- const lineColor = chg >= 0 ? '#0a9b58' : '#d92d3f';
- if (diHistoryChart) diHistoryChart.destroy();
- const ctx = document.getElementById('di-history-chart').getContext('2d');
- diHistoryChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets: [{ data: prices, borderColor: lineColor, backgroundColor: lineColor, borderWidth: 1.5, pointRadius: 0, tension: .05, fill: false }] },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: false },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: { label: c => `${num(c.parsed.y, 2)}%` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, callback: v => v.toFixed(1) + '%' }, grid: { color: '#9aa1ac' } },
- },
- },
+function loadDiHistory(days) {
+ const s = diHistorySymbol;
+ return carregarHistoricoTaxa({
+ prefixo: 'di-history', simbolo: s, atual: () => diHistorySymbol, cache: diHistoryCache, days,
+ url: `/api/b3?s=${s}&history=1`,
  });
- } catch (e) {
- statusEl.textContent = 'erro ao carregar';
- console.error('DI histórico', e);
- }
 }
 
-// ── T-Note 2 Anos · gráfico de histórico ─────────────────────────────────────
-// Mesmo mecanismo do DI Futuro acima (TradingView, ~500 barras diárias por request, fatia
-// localmente pro range escolhido, sem bater de novo na API a cada clique) — modal e funções
-// próprias em vez de reaproveitar as do DI Futuro, pra não misturar os dois conceitos (mesmo
-// raciocínio de separar api/b3.js de api/treasury.js).
-let treasuryHistoryChart = null;
 let treasuryHistorySymbol = null;
-const treasuryHistoryCache = {}; // symbol -> [{date, value}, ...] (histórico completo já buscado)
-
 function openTreasuryHistory(symbol, label) {
  treasuryHistorySymbol = symbol;
  document.getElementById('treasury-history-title').textContent = `${label} · Histórico`;
  document.getElementById('treasury-history-overlay').classList.add('active');
  loadTreasuryHistory(65);
 }
-
 function closeTreasuryHistory() {
  document.getElementById('treasury-history-overlay')?.classList.remove('active');
 }
-
-async function loadTreasuryHistory(days) {
- document.querySelectorAll('#treasury-history-overlay .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === String(days)));
- const statusEl = document.getElementById('treasury-history-status');
- const lastEl = document.getElementById('treasury-history-last');
-
- try {
- if (!treasuryHistoryCache[treasuryHistorySymbol]) {
- const r = await fetch(`/api/treasury?symbol=${encodeURIComponent(treasuryHistorySymbol)}&history=1`);
- const d = await r.json();
- if (d.error) throw new Error(d.error);
- if (!d.history?.length) throw new Error('sem histórico');
- treasuryHistoryCache[treasuryHistorySymbol] = d.history;
- }
- const full = treasuryHistoryCache[treasuryHistorySymbol];
- const history = full.slice(-days);
- statusEl.textContent = '';
-
- const labels = history.map(h => fmtDate(new Date(h.date * 1000)));
- const prices = history.map(h => h.value);
- const first = prices[0], last = prices[prices.length - 1];
- const chg = last - first;
- lastEl.textContent = `${num(last, 2)}%`;
- setC('treasury-history-chg', `${chg >= 0 ? '+' : ''}${num(chg, 2)} p.p.`, chg >= 0 ? 'pos' : 'neg');
-
- const lineColor = chg >= 0 ? '#0a9b58' : '#d92d3f';
- if (treasuryHistoryChart) treasuryHistoryChart.destroy();
- const ctx = document.getElementById('treasury-history-chart').getContext('2d');
- treasuryHistoryChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets: [{ data: prices, borderColor: lineColor, backgroundColor: lineColor, borderWidth: 1.5, pointRadius: 0, tension: .05, fill: false }] },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: false },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: { label: c => `${num(c.parsed.y, 2)}%` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- // `precision: 2` evita o mesmo bug de ticks repetidos já corrigido no gráfico da NTN-B
- // — sem isso, o Chart.js pode escolher um passo entre ticks que não é múltiplo de
- // 0,01, e dois valores diferentes arredondam pro mesmo texto exibido.
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, precision: 2, callback: v => v.toFixed(2) + '%' }, grid: { color: '#9aa1ac' } },
- },
- },
+function loadTreasuryHistory(days) {
+ const s = treasuryHistorySymbol;
+ return carregarHistoricoTaxa({
+ prefixo: 'treasury-history', simbolo: s, atual: () => treasuryHistorySymbol, cache: treasuryHistoryCache, days,
+ url: `/api/treasury?symbol=${encodeURIComponent(s)}&history=1`,
  });
- } catch (e) {
- statusEl.textContent = 'erro ao carregar';
- console.error('Treasury histórico', e);
- }
 }
 
 // ── Pré-Mercado US ───────────────────────────────────────────────────────────
@@ -2937,134 +2928,345 @@ async function loadHeatmap() {
  });
 }
 
-// ── Seleção manual de intervalo no gráfico (clicar e arrastar, estilo Google Finance) ──
-// Plugin genérico do Chart.js: registrado globalmente, mas só desenha nos gráficos que
-// ativam `plugins: { dragRange: { enabled: true } }` na config (gráficos de preço/tempo —
-// não faz sentido em scatter de risco×retorno, então não é ligado lá).
-const dragRangePlugin = {
- id: 'dragRange',
- afterInit(chart) {
- chart.$dragRange = { active: false, startIdx: null, endIdx: null };
- },
- afterEvent(chart, args) {
- const opts = chart.config.options?.plugins?.dragRange;
- if (!opts?.enabled) return;
- const e = args.event;
- const area = chart.chartArea;
- if (!area) return;
- const state = chart.$dragRange;
- // Gráficos "normais" usam eixo X categórico (`labels`) + dados como número puro — aí
- // `startIdx/endIdx` são ÍNDICES no array. O de histórico NTN-B usa eixo X numérico (dia real,
- // ver loadNtnbHistory) porque cada vencimento tem seu próprio conjunto de pontos (fontes com
- // cobertura diferente) — aí não existe um "índice compartilhado" só, então tratamos
- // startIdx/endIdx como o VALOR real do eixo X (dia-índice) em vez de posição no array.
- const valueMode = chart.scales.x?.type === 'linear';
- const n = valueMode ? null : (chart.data.labels || []).length;
- if (!valueMode && !n) return;
+// ── Motor de gráficos · TradingView Lightweight Charts ─────────────────────────────
+// Todos os gráficos de série temporal do terminal (ativo, NTN-B, DI, Treasury, Bonds, Setores,
+// Portfólio) passam por aqui. O Chart.js ficou só pro scatter de risco×retorno do Portfólio.
+//
+// Por que trocou (pedido do Daniel, 17/12/2026: "travado, ruim de ver, ruim de usar"):
+// - zoom pela roda do mouse e arrastar pra navegar, nativos da biblioteca (e fluidos: ela é
+//   feita pra gráfico financeiro e redesenha só o necessário);
+// - linha guia (crosshair) com data e valor nos eixos, e uma legenda legível no canto em vez da
+//   dica de 9px do Chart.js;
+// - os botões de período (1M, 3M, 5A…) só mudam a JANELA visível sobre a série inteira já
+//   carregada — não baixam de novo nem piscam "carregando…";
+// - medir variação virou Shift + arrastar. Antes era clicar e arrastar, que disparava sem querer
+//   toda vez que se tentava só olhar o gráfico.
+//
+// Uso: const g = tfGrafico('id-do-div', { fmt, unidade, ... }); g.definir([...séries], { janela });
+// Série: { nome, cor, dados: [{ time, value }], espessura?, tracejado?, visivel?, ultimoValor? }
+//   time = segundos (UTC). Pra dado diário, tfPontos() já arredonda pro dia e tira repetidos.
+// Janela: 'all' | { meses: n } | { dias: n } | { pontos: n } | { ytd: true }
+const TF_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const tf2 = (n) => String(n).padStart(2, '0');
+// Os horários vão pro gráfico já "no relógio certo" e são lidos sempre em UTC: diário = meia-noite
+// UTC do dia do pregão; intradiário = deslocado pro fuso local (ver tfLocal).
+function tfDia(t) { const d = new Date(t * 1000); return `${tf2(d.getUTCDate())}/${tf2(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)}`; }
+function tfDiaHora(t) { const d = new Date(t * 1000); return `${tf2(d.getUTCDate())}/${tf2(d.getUTCMonth() + 1)} ${tf2(d.getUTCHours())}:${tf2(d.getUTCMinutes())}`; }
+function tfTick(t, tipo) {
+ const d = new Date(t * 1000);
+ if (tipo === 0) return String(d.getUTCFullYear()); // TickMarkType.Year
+ if (tipo === 1) return TF_MESES[d.getUTCMonth()]; // Month
+ if (tipo === 2) return `${tf2(d.getUTCDate())}/${tf2(d.getUTCMonth() + 1)}`; // DayOfMonth
+ return `${tf2(d.getUTCHours())}:${tf2(d.getUTCMinutes())}`; // Time
+}
+// Intradiário: a biblioteca mostra o horário em UTC, então desloca pro fuso de quem está olhando.
+const tfLocal = (ts) => ts - new Date(ts * 1000).getTimezoneOffset() * 60;
 
- const idxAt = (x) => {
- const raw = chart.scales.x.getValueForPixel(Math.max(area.left, Math.min(area.right, x)));
- if (valueMode) return raw;
- return Math.max(0, Math.min(n - 1, Math.round(raw)));
- };
-
- const downTypes = ['mousedown', 'touchstart'];
- const moveTypes = ['mousemove', 'touchmove'];
- const upTypes = ['mouseup', 'touchend', 'mouseout'];
-
- if (downTypes.includes(e.type) && e.y >= area.top && e.y <= area.bottom && e.x >= area.left && e.x <= area.right) {
- state.active = true;
- state.startIdx = idxAt(e.x);
- state.endIdx = state.startIdx;
- args.changed = true;
- } else if (moveTypes.includes(e.type) && state.active) {
- state.endIdx = idxAt(e.x);
- args.changed = true;
- } else if (upTypes.includes(e.type) && state.active) {
- state.active = false;
- if (state.startIdx === state.endIdx) { state.startIdx = null; state.endIdx = null; }
- args.changed = true;
+// Converte [{ t (segundos), v }] numa série válida pra biblioteca: ordenada, sem horário repetido
+// (fica o ÚLTIMO — o Yahoo às vezes manda o ponto "ao vivo" de hoje com outro horário no mesmo
+// dia do último fechamento) e sem valor vazio, que ela rejeita. `diario` arredonda pro dia (UTC).
+// `quebraDias`: se dois pontos seguidos estão mais longe que isso, insere um ponto vazio entre
+// eles — a linha QUEBRA em vez de desenhar uma reta atravessando um período sem dado.
+function tfPontos(pts, { diario = true, quebraDias = null } = {}) {
+ const m = new Map();
+ for (const p of pts) {
+  if (!p || p.t == null || p.v == null || !Number.isFinite(p.v)) continue;
+  const t = diario ? Math.floor(p.t / 86400) * 86400 : Math.floor(p.t);
+  m.set(t, p.v);
  }
- },
- afterDraw(chart) {
- const opts = chart.config.options?.plugins?.dragRange;
- if (!opts?.enabled) return;
- const state = chart.$dragRange;
- if (state.startIdx == null || state.endIdx == null || state.startIdx === state.endIdx) return;
- const valueMode = chart.scales.x?.type === 'linear';
-
- const lo = Math.min(state.startIdx, state.endIdx);
- const hi = Math.max(state.startIdx, state.endIdx);
- const xScale = chart.scales.x;
- const area = chart.chartArea;
- const xLo = xScale.getPixelForValue(lo);
- const xHi = xScale.getPixelForValue(hi);
- const ctx = chart.ctx;
-
- const dsIdx = chart.data.datasets
- .map((_, i) => i)
- .filter(i => chart.isDatasetVisible(i));
- if (!dsIdx.length) return;
-
- // Em valueMode, cada dataset pode ter seu próprio conjunto de pontos x (ex: vencimentos de
- // NTN-B com cobertura de datas diferente entre si) — lo/hi são um VALOR real (dia-índice), não
- // uma posição de array, então achamos o ponto mais próximo de cada borda em vez de indexar direto.
- const nearestPoint = (data, val) => data.reduce((best, p) => (Math.abs(p.x - val) < Math.abs(best.x - val) ? p : best), data[0]);
-
- const lines = dsIdx.map(di => {
- const ds = chart.data.datasets[di];
- let v0, v1;
- if (valueMode) {
- if (!ds.data.length) return null;
- v0 = nearestPoint(ds.data, lo)?.y;
- v1 = nearestPoint(ds.data, hi)?.y;
- } else {
- v0 = ds.data[lo]; v1 = ds.data[hi];
- }
- if (v0 == null || v1 == null) return null;
- const delta = v1 - v0;
- const pctv = v0 !== 0 ? (delta / v0) * 100 : 0;
- return { label: ds.label || '', delta, pctv };
- }).filter(Boolean);
- if (!lines.length) return;
-
- ctx.save();
- ctx.fillStyle = 'rgba(217,83,15,.12)';
- ctx.fillRect(xLo, area.top, xHi - xLo, area.bottom - area.top);
- ctx.strokeStyle = 'rgba(217,83,15,.6)';
- ctx.setLineDash([4, 3]);
- ctx.lineWidth = 1;
- [xLo, xHi].forEach(x => { ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke(); });
- ctx.setLineDash([]);
-
- const boxLines = lines.map(l => {
- const sign = l.pctv >= 0 ? '+' : '';
- return { text: `${l.label ? l.label + ': ' : ''}${sign}${num(l.delta, 2)} (${sign}${num(l.pctv, 2)}%)`, pos: l.pctv >= 0 };
+ const arr = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([time, value]) => ({ time, value }));
+ if (!quebraDias) return arr;
+ const out = [];
+ arr.forEach((p, i) => {
+  if (i && (p.time - arr[i - 1].time) / 86400 > quebraDias) out.push({ time: arr[i - 1].time + 86400 });
+  out.push(p);
  });
- ctx.font = "9px 'JetBrains Mono'";
- const padding = 6, lineH = 12;
- const boxW = Math.max(...boxLines.map(b => ctx.measureText(b.text).width)) + padding * 2;
- const boxH = boxLines.length * lineH + padding * 2;
- let boxX = Math.min(xLo, xHi) + 6;
- if (boxX + boxW > area.right) boxX = Math.max(area.left, area.right - boxW - 4);
- const boxY = area.top + 6;
+ return out;
+}
 
- ctx.fillStyle = 'rgba(255,255,255,.97)';
- ctx.strokeStyle = '#7d8794';
- ctx.fillRect(boxX, boxY, boxW, boxH);
- ctx.strokeRect(boxX, boxY, boxW, boxH);
- boxLines.forEach((b, i) => {
- ctx.fillStyle = b.pos ? '#0a9b58' : '#d92d3f';
- ctx.fillText(b.text, boxX + padding, boxY + padding + i * lineH + 8);
- });
- ctx.restore();
- },
+// Índice do último item com tempo <= t (-1 se nenhum). Busca binária: roda a cada movimento do mouse.
+function tfIdxAntes(arr, t, get = (x) => x.time) {
+ let lo = 0, hi = arr.length - 1, r = -1;
+ while (lo <= hi) { const m = (lo + hi) >> 1; if (get(arr[m]) <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+ return r;
+}
+const tfValorAntes = (vals, t) => { const i = tfIdxAntes(vals, t); return i >= 0 ? vals[i] : null; };
+const tfValorDepois = (vals, t) => {
+ const i = tfIdxAntes(vals, t);
+ const j = i >= 0 && vals[i].time === t ? i : i + 1;
+ return j < vals.length ? vals[j] : null;
 };
-// Chart.js agora carrega com `defer` (não bloqueia a renderização inicial da página — antes
-// ficava no <head> sem defer/async, travando o parse do resto do HTML até baixar da CDN,
-// mesmo só sendo usado quando alguém abre um gráfico). Isso significa que `Chart` só existe a
-// partir do DOMContentLoaded — não pode mais registrar o plugin em código de topo de página.
-document.addEventListener('DOMContentLoaded', () => Chart.register(dragRangePlugin));
+
+// Um gráfico por elemento, criado uma vez e reaproveitado (trocar dado/janela não recria nada).
+const tfGraficos = new Map();
+function tfGrafico(id, cfg = {}) {
+ const el = document.getElementById(id);
+ if (!el) throw new Error(`gráfico: elemento #${id} não existe`);
+ let g = tfGraficos.get(id);
+ if (g && g.el !== el) { g.destruir(); g = null; } // o card foi recriado no DOM
+ if (!g) { g = tfCriar(el, cfg); tfGraficos.set(id, g); }
+ g.configurar(cfg);
+ return g;
+}
+// Devolve true se havia alguma medição na tela (o Esc usa isso pra não fechar a janela junto).
+function tfLimparMedidas() { let havia = false; tfGraficos.forEach((g) => { if (g.limparMedida()) havia = true; }); return havia; }
+
+function tfCriar(el, base) {
+ const LW = window.LightweightCharts;
+ if (!LW) throw new Error('biblioteca de gráficos ainda não carregou');
+ const interativo = base.interativo !== false; // false = card pequeno: só a linha guia, clique abre o modal
+ const st = { fmt: (v) => num(v, 2), unidade: 'valor', legendaPct: false, intraday: false, aoMudarJanela: null };
+
+ const div = (cls) => { const d = document.createElement('div'); d.className = cls; return d; };
+ el.innerHTML = '';
+ el.classList.add('tf-wrap');
+ const host = div('tf-host'), medida = div('tf-medida'), legenda = div('tf-legenda'), carregando = div('tf-carregando');
+ carregando.textContent = 'carregando…';
+ el.append(host, medida, legenda, carregando);
+
+ const linhaGuia = { color: '#94a3b8', width: 1, style: LW.LineStyle.Dashed, labelBackgroundColor: '#0f172a' };
+ const chart = LW.createChart(host, {
+  autoSize: true,
+  layout: {
+   background: { type: 'solid', color: 'transparent' }, textColor: '#4b5563',
+   fontFamily: "'JetBrains Mono', monospace", fontSize: base.fontSize || 11, attributionLogo: true,
+  },
+  grid: { vertLines: { color: 'rgba(15,23,42,.04)' }, horzLines: { color: 'rgba(15,23,42,.07)' } },
+  rightPriceScale: { borderColor: '#e2dfd7', scaleMargins: { top: base.margemTopo ?? 0.14, bottom: 0.06 } },
+  timeScale: {
+   borderColor: '#e2dfd7', fixLeftEdge: true, fixRightEdge: true, rightOffset: 0,
+   lockVisibleTimeRangeOnResize: true, timeVisible: false, secondsVisible: false,
+   tickMarkFormatter: (t, tipo) => tfTick(t, tipo),
+  },
+  crosshair: { mode: LW.CrosshairMode.Magnet, vertLine: linhaGuia, horzLine: linhaGuia },
+  localization: {
+   locale: 'pt-BR',
+   priceFormatter: (v) => st.fmt(v),
+   timeFormatter: (t) => (st.intraday ? tfDiaHora(t) : tfDia(t)),
+  },
+  handleScroll: interativo ? { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false } : false,
+  handleScale: interativo
+   ? { mouseWheel: base.roda !== false, pinch: true, axisPressedMouseMove: { time: true, price: false }, axisDoubleClickReset: true }
+   : false,
+  kineticScroll: { mouse: false, touch: true },
+ });
+
+ let series = []; // [{ api, def, vals }]
+ let tempos = []; // união ordenada dos horários de todas as séries = o índice lógico do eixo X
+ let janelaAtual = 'all';
+ let med = null; // medição Shift+arrastar: { a, b (índices em `tempos`), arrastando }
+ let cross = null; // horário sob o mouse (null = fora do gráfico)
+
+ // Faixa visível em horários reais [de, ate].
+ function visiveis() {
+  const r = chart.timeScale().getVisibleLogicalRange();
+  const n = tempos.length;
+  if (!r || !n) return null;
+  return {
+   de: tempos[Math.min(n - 1, Math.max(0, Math.ceil(r.from)))],
+   ate: tempos[Math.min(n - 1, Math.max(0, Math.floor(r.to)))],
+  };
+ }
+
+ function legendar(t) {
+  if (!series.length) { legenda.innerHTML = ''; return; }
+  const v = st.legendaPct ? visiveis() : null;
+  let quando = t;
+  const itens = series.filter((s) => s.api.options().visible && s.def.legenda !== false).map((s) => {
+   const p = t == null ? s.vals[s.vals.length - 1] : tfValorAntes(s.vals, t);
+   if (!p) return '';
+   if (t == null && (quando == null || p.time > quando)) quando = p.time;
+   let extra = '';
+   if (v) {
+    const b = tfValorDepois(s.vals, v.de);
+    if (b && b.value) { const ch = (p.value / b.value - 1) * 100; extra = ` <span class="${ch >= 0 ? 'pos' : 'neg'}">${pct(ch)}</span>`; }
+   }
+   const nome = s.def.nome ? `${escapeHtml(s.def.nome)} ` : '';
+   return `<span class="tf-leg-item"><i style="background:${s.def.cor}"></i>${nome}<b>${st.fmt(p.value)}</b>${extra}</span>`;
+  }).join('');
+  legenda.innerHTML = (quando != null ? `<span class="tf-leg-data">${st.intraday ? tfDiaHora(quando) : tfDia(quando)}</span>` : '') + itens;
+ }
+
+ function avisar() {
+  if (!st.aoMudarJanela || !series.length) return;
+  const v = visiveis();
+  if (!v) return;
+  st.aoMudarJanela(series.map((s) => ({
+   def: s.def, api: s.api,
+   primeiro: tfValorDepois(s.vals, v.de),
+   ultimo: tfValorAntes(s.vals, v.ate),
+  })), v);
+ }
+
+ function aplicarJanela(spec) {
+  janelaAtual = spec ?? 'all';
+  const ts = chart.timeScale(), n = tempos.length;
+  if (!n) return;
+  if (janelaAtual === 'all') { ts.fitContent(); return; }
+  let i = 0;
+  if (janelaAtual.pontos) i = n - janelaAtual.pontos; // mostra exatamente N pontos
+  else if (janelaAtual.ytd) {
+   // Começa no último fechamento do ano anterior (a base do YTD), não no 1º pregão do ano.
+   const ano = new Date(tempos[n - 1] * 1000).getUTCFullYear();
+   i = tfIdxAntes(tempos, Date.UTC(ano - 1, 11, 31, 23, 59, 59) / 1000, (x) => x);
+  } else {
+   const d = new Date(tempos[n - 1] * 1000);
+   if (janelaAtual.meses) d.setUTCMonth(d.getUTCMonth() - janelaAtual.meses);
+   if (janelaAtual.dias) d.setUTCDate(d.getUTCDate() - janelaAtual.dias);
+   i = tempos.findIndex((t) => t >= d.getTime() / 1000);
+  }
+  if (i <= 0) { ts.fitContent(); return; }
+  ts.setVisibleLogicalRange({ from: i, to: n - 1 });
+ }
+
+ function definir(defs, opc = {}) {
+  const manter = opc.manterJanela && tempos.length ? chart.timeScale().getVisibleRange() : null;
+  series.forEach((s) => chart.removeSeries(s.api));
+  series = defs.map((d) => {
+   const api = chart.addSeries(LW.LineSeries, {
+    color: d.cor, lineWidth: d.espessura ?? 2,
+    lineStyle: d.tracejado ? LW.LineStyle.Dashed : LW.LineStyle.Solid,
+    priceLineVisible: false, lastValueVisible: d.ultimoValor !== false,
+    crosshairMarkerRadius: 3.5, visible: d.visivel !== false,
+    priceFormat: { type: 'custom', formatter: (v) => st.fmt(v), minMove: 0.01 },
+   });
+   api.setData(d.dados);
+   return { api, def: d, vals: d.dados.filter((p) => p.value != null) };
+  });
+  tempos = [...new Set(defs.flatMap((d) => d.dados.map((p) => p.time)))].sort((a, b) => a - b);
+  med = null;
+  desenharMedida();
+  if (manter) chart.timeScale().setVisibleRange(manter);
+  else aplicarJanela(opc.janela ?? janelaAtual);
+  legendar(null);
+  avisar();
+ }
+
+ // ── Medição: Shift + arrastar ──
+ const larguraPainel = () => host.clientWidth - (chart.priceScale('right').width() || 0);
+ function idxEm(clientX) {
+  if (!tempos.length) return null;
+  const x = Math.max(0, Math.min(larguraPainel() - 1, clientX - host.getBoundingClientRect().left));
+  const l = chart.timeScale().coordinateToLogical(x);
+  if (l == null) return null;
+  return Math.max(0, Math.min(tempos.length - 1, Math.round(l)));
+ }
+ const travarArrasto = (travar) => chart.applyOptions({
+  handleScroll: { pressedMouseMove: !travar },
+  handleScale: { axisPressedMouseMove: { time: !travar, price: false } },
+ });
+
+ function desenharMedida() {
+  if (!med || med.a === med.b || !tempos.length) { medida.style.display = 'none'; medida.innerHTML = ''; return; }
+  const ts = chart.timeScale();
+  const ia = Math.min(med.a, med.b), ib = Math.max(med.a, med.b);
+  const tA = tempos[ia], tB = tempos[ib];
+  const xA = ts.logicalToCoordinate(ia), xB = ts.logicalToCoordinate(ib);
+  if (xA == null || xB == null) { medida.style.display = 'none'; return; }
+  const linhas = series.filter((s) => s.api.options().visible).map((s) => {
+   const p0 = tfValorAntes(s.vals, tA) || tfValorDepois(s.vals, tA);
+   const p1 = tfValorAntes(s.vals, tB);
+   if (!p0 || !p1 || p1.time <= p0.time) return '';
+   const d = p1.value - p0.value;
+   const sinal = d >= 0 ? '+' : '';
+   const txt = st.unidade === 'pp'
+    ? `${sinal}${num(d, 2)} p.p.`
+    : `${sinal}${num(d, 2)} (${pct(p0.value ? (d / Math.abs(p0.value)) * 100 : 0)})`;
+   const nome = s.def.nome ? `${escapeHtml(s.def.nome)}: ` : '';
+   return `<div><i style="background:${s.def.cor}"></i>${nome}<span class="${d >= 0 ? 'pos' : 'neg'}">${txt}</span></div>`;
+  }).join('');
+  const dias = Math.round((tB - tA) / 86400);
+  const cab = st.intraday
+   ? `${tfDiaHora(tA)} → ${tfDiaHora(tB)}`
+   : `${tfDia(tA)} → ${tfDia(tB)} · ${dias} dia${dias === 1 ? '' : 's'}`;
+  medida.style.display = 'block';
+  medida.innerHTML = `<div class="tf-med-faixa" style="left:${xA}px;width:${Math.max(1, xB - xA)}px;bottom:${ts.height()}px"></div>`
+   + `<div class="tf-med-box"><div class="tf-med-cab">${cab}</div>${linhas}</div>`;
+  const box = medida.lastElementChild;
+  const w = box.offsetWidth, lim = larguraPainel();
+  let left = xB + 8;
+  if (left + w > lim) left = xA - w - 8;
+  if (left < 0) left = Math.max(0, Math.min(lim - w, xA + 8));
+  box.style.left = `${left}px`;
+ }
+
+ if (interativo) {
+  // Captura (true): roda ANTES da biblioteca. Com Shift, o arrasto vira medição e a biblioteca
+  // nem fica sabendo do clique (senão ela também arrastaria o gráfico junto).
+  host.addEventListener('mousedown', (e) => {
+   if (e.button !== 0) return;
+   if (!e.shiftKey) { if (med) { med = null; desenharMedida(); } return; }
+   const i = idxEm(e.clientX);
+   if (i == null) return;
+   e.preventDefault();
+   e.stopPropagation();
+   travarArrasto(true);
+   med = { a: i, b: i, arrastando: true };
+   desenharMedida();
+  }, true);
+  // Duplo clique: volta pro período escolhido nos botões (desfaz zoom/arrasto).
+  host.addEventListener('dblclick', () => aplicarJanela(janelaAtual));
+ }
+ // Globais: o arrasto pode terminar fora do gráfico.
+ const aoMover = (e) => {
+  if (!med?.arrastando) return;
+  const i = idxEm(e.clientX);
+  if (i != null && i !== med.b) { med.b = i; desenharMedida(); }
+ };
+ const aoSoltar = () => {
+  if (!med?.arrastando) return;
+  med.arrastando = false;
+  travarArrasto(false);
+  if (med.a === med.b) med = null;
+  desenharMedida();
+ };
+ window.addEventListener('mousemove', aoMover);
+ window.addEventListener('mouseup', aoSoltar);
+
+ // Zoom/arrasto/troca de janela: recalcula cabeçalho, legenda e medição uma vez por quadro.
+ let raf = 0;
+ chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = 0; avisar(); desenharMedida(); if (cross == null) legendar(null); });
+ });
+ chart.subscribeCrosshairMove((p) => { cross = p.time ?? null; legendar(cross); });
+ const ro = new ResizeObserver(() => desenharMedida());
+ ro.observe(host);
+
+ return {
+  el,
+  configurar(c) {
+   if (c.fmt) st.fmt = c.fmt;
+   if (c.unidade) st.unidade = c.unidade;
+   if ('legendaPct' in c) st.legendaPct = !!c.legendaPct;
+   if ('aoMudarJanela' in c) st.aoMudarJanela = c.aoMudarJanela;
+   if ('intraday' in c) { st.intraday = !!c.intraday; chart.applyOptions({ timeScale: { timeVisible: st.intraday } }); }
+   if (c.margemTopo != null) chart.priceScale('right').applyOptions({ scaleMargins: { top: c.margemTopo, bottom: 0.06 } });
+   if ('indexado' in c) {
+    chart.priceScale('right').applyOptions({ mode: c.indexado ? LW.PriceScaleMode.IndexedTo100 : LW.PriceScaleMode.Normal });
+   }
+  },
+  definir,
+  janela: aplicarJanela,
+  carregando(on) { carregando.classList.toggle('on', !!on); },
+  limpar() { definir([]); },
+  visivel(i, on) {
+   const s = series[i];
+   if (!s) return;
+   s.api.applyOptions({ visible: on });
+   legendar(cross);
+   desenharMedida();
+  },
+  limparMedida() { if (!med) return false; med = null; desenharMedida(); return true; },
+  destruir() {
+   window.removeEventListener('mousemove', aoMover);
+   window.removeEventListener('mouseup', aoSoltar);
+   ro.disconnect();
+   chart.remove();
+  },
+ };
+}
+
 
 // ── Portfolio Simulator ───────────────────────────────────────────────────────
 const PF_TICKERS = ['AMZN','MSFT','NVDA','ASML','SMH','DHR','VST','GLD','GOOGL'];
@@ -3078,7 +3280,6 @@ const PF_BENCHMARKS = [
  { ticker: 'SPMO', label: 'SPMO', color: '#7c3aed' },
 ];
 // ── Modal de gráfico individual (clique em índice) ────────────────────────────
-let modalChart = null;
 let modalTicker = null;
 let modalRange = '3mo';
 
@@ -3161,7 +3362,6 @@ function closeTickerNews() {
 }
 
 // ── NTN-B · Histórico de Taxas ──────────────────────────────────────────────
-let ntnbHistoryChart = null;
 const NTNB_MATURITIES = [
  { year: '2028', label: 'ago/28', color: '#1f5fd1' },
  { year: '2029', label: 'mai/29', color: '#0a9b58' },
@@ -3196,16 +3396,29 @@ function closeNtnbHistory() {
  document.getElementById('ntnb-history-overlay')?.classList.remove('active');
 }
 
-// Dia-índice (dias desde a época Unix) a partir de "DD/MM/AAAA" — usado como valor real do
-// eixo X (em vez de posição categórica) pra que o espaçamento entre pontos seja PROPORCIONAL ao
-// tempo real. Sem isso, um buraco de 6 meses (ver api/ntnb.js) ficava visualmente idêntico a um
-// intervalo de 3 dias — os dois eram só "o próximo ponto da lista" — dando a falsa impressão de
-// um salto brusco de taxa em vez de dado faltante.
-function ntnbDayIdx(brDate) { return Math.round(brDateToTs(brDate) / 86400000); }
-function ntnbDayIdxToLabel(dayIdx, fullYear = false) {
- const d = new Date(dayIdx * 86400000);
- const yr = fullYear ? d.getUTCFullYear() : String(d.getUTCFullYear()).slice(2);
- return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${yr}`;
+// Cada botão de período (5D, 1M…) vira uma janela de TEMPO no gráfico, não de pontos: a série
+// mistura dado diário da ANBIMA (recente) com pontos esparsos da planilha manual (antigo), então
+// "N pontos" não seria "N dias". O eixo de tempo real também mantém o espaçamento proporcional
+// — um buraco de 6 meses aparece como 6 meses, e a linha QUEBRA nele (quebraDias: 20) em vez
+// de desenhar uma reta enganosa atravessando o período sem dado.
+const NTNB_JANELAS = { 5: { dias: 7 }, 22: { meses: 1 }, 65: { meses: 3 }, 130: { meses: 6 }, 260: { meses: 12 } };
+// Respostas já buscadas, por quantidade de dias pedida. Um pedido maior serve pra qualquer
+// janela menor (só muda o que fica visível), então 1A → 1M não busca de novo. Validade de
+// 10 min: o terminal fica aberto o dia todo e a ANBIMA publica o arquivo do dia à tarde.
+const ntnbHistCache = {}; // days -> { t, d: { history, gaps } }
+const NTNB_HIST_TTL_MS = 10 * 60 * 1000;
+let ntnbGapsAtuais = [];
+
+// Aviso de dado faltante (a pedido do Daniel — nunca deixar o gráfico simplesmente "sumir" um
+// trecho sem dizer por quê), só dos buracos que caem dentro da janela visível agora.
+function renderNtnbGaps(v) {
+ const el = document.getElementById('ntnb-history-gaps');
+ if (!el) return;
+ const vis = ntnbGapsAtuais.filter(g => !v || (brDateToTs(g.to) / 1000 >= v.de && brDateToTs(g.from) / 1000 <= v.ate));
+ el.innerHTML = vis.map(g => {
+ const m = NTNB_MATURITIES.find(x => x.year === g.year);
+ return `⚠ sem dado de NTN-B ${m ? m.label : g.year} entre ${g.from} e ${g.to}`;
+ }).join('<br>');
 }
 
 async function loadNtnbHistory(days) {
@@ -3213,132 +3426,70 @@ async function loadNtnbHistory(days) {
  document.querySelectorAll('#ntnb-history-overlay .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === String(days)));
  const statusEl = document.getElementById('ntnb-history-status');
  const lastEl = document.getElementById('ntnb-history-last');
- const chgEl = document.getElementById('ntnb-history-chg');
- const gapsEl = document.getElementById('ntnb-history-gaps');
- statusEl.textContent = 'carregando…';
- gapsEl.textContent = '';
+ const foco = ntnbHistoryFocus;
+ const janela = NTNB_JANELAS[days] || 'all';
+ const cabecalho = tfCabecalhoPp('ntnb-history-chg');
+ const g = tfGrafico('ntnb-history-chart', {
+ fmt: v => `${num(v, 2)}%`, unidade: 'pp',
+ aoMudarJanela: (ss, v) => { if (foco) cabecalho(ss); renderNtnbGaps(v); },
+ });
 
+ const agora = Date.now();
+ const coberto = Object.keys(ntnbHistCache).map(Number)
+ .filter(k => k >= days && agora - ntnbHistCache[k].t < NTNB_HIST_TTL_MS)
+ .sort((a, b) => b - a)[0]; // o MAIOR que cobre: evita trocar 1A por 1M já carregado
+ const chave = `${foco || 'todas'}|${coberto}`;
+ if (coberto && g.chave === chave) { g.janela(janela); return; } // já na tela: só muda a janela
+
+ statusEl.textContent = '';
+ if (!g.chave || g.chave.split('|')[0] !== (foco || 'todas')) {
+ g.limpar();
+ g.chave = null;
+ lastEl.textContent = '';
+ setC('ntnb-history-chg', '', '');
+ ntnbGapsAtuais = [];
+ renderNtnbGaps(null);
+ }
+ g.carregando(true);
  try {
+ let usado = coberto;
+ if (!usado) {
  const r = await fetch(`/api/ntnb?days=${days}`);
  if (!r.ok) throw new Error(`NTN-B histórico: ${r.status}`);
  const d = await r.json();
  if (d.error) throw new Error(d.error);
- const history = d.history || [];
- if (!history.length) throw new Error('sem dados');
- statusEl.textContent = '';
+ if (!d.history?.length) throw new Error('sem dados');
+ ntnbHistCache[days] = { t: Date.now(), d };
+ usado = days;
+ }
+ if (ntnbHistoryFocus !== foco || ntnbHistoryDays !== days) return; // usuário já trocou de visão
+ const { history, gaps } = ntnbHistCache[usado].d;
 
- const maturities = ntnbHistoryFocus
- ? NTNB_MATURITIES.filter(m => m.year === ntnbHistoryFocus)
- : NTNB_MATURITIES;
-
- // Todos os vencimentos usam o MESMO array `history` como grade de datas (só trocando o `y`
- // por `null` quando aquele vencimento não tem taxa naquele dia) — bug real encontrado pelo
- // Daniel: filtrar cada vencimento pra sua PRÓPRIA lista (sem os dias que faltam) desalinhava
- // os índices entre vencimentos diferentes, e o tooltip (`mode: 'index'`) misturava datas
- // diferentes por vencimento. Com todos comparilhando a mesma grade, índice N sempre é o
- // mesmo dia em qualquer vencimento — `mode: 'index'` volta a funcionar direito, e não sobra
- // brecha pra Chart.js casar mais de um ponto do mesmo vencimento no mesmo tooltip.
- const datasets = maturities.map(m => ({
- label: `NTN-B ${m.label}`,
- data: history.map(h => ({ x: ntnbDayIdx(h.date), y: h.rates?.[m.year] ?? null })),
- borderColor: m.color, backgroundColor: m.color, borderWidth: ntnbHistoryFocus ? 2 : 1.5,
- pointRadius: 0, tension: .05, fill: false,
- // Numérico (não `true`/`false`) — só liga os pontos se o buraco real entre eles for de até
- // 20 dias corridos (folga sobre feriados prolongados); acima disso, quebra a linha em vez
- // de desenhar uma reta enganosa atravessando um período sem dado nenhum.
- spanGaps: 20,
+ const maturities = foco ? NTNB_MATURITIES.filter(m => m.year === foco) : NTNB_MATURITIES;
+ const defs = maturities.map(m => ({
+ nome: foco ? '' : m.label,
+ cor: m.color,
+ espessura: foco ? 2.5 : 2,
+ dados: tfPontos(history.map(h => ({ t: brDateToTs(h.date) / 1000, v: h.rates?.[m.year] })), { quebraDias: 20 }),
  }));
 
- if (ntnbHistoryFocus) {
- const series = datasets[0].data.filter(p => p.y != null);
- if (series.length >= 2) {
- const first = series[0].y, last = series[series.length - 1].y;
- const chg = last - first;
- lastEl.textContent = `${num(last, 2)}%`;
- setC('ntnb-history-chg', `${chg >= 0 ? '+' : ''}${num(chg, 2)} p.p.`, chg >= 0 ? 'pos' : 'neg');
+ if (foco) {
+ const vals = defs[0].dados.filter(p => p.value != null);
+ lastEl.textContent = vals.length ? `${num(vals[vals.length - 1].value, 2)}%` : '';
  } else {
- lastEl.textContent = ''; chgEl.textContent = ''; chgEl.className = 'modal-chg';
+ lastEl.textContent = '';
+ setC('ntnb-history-chg', '', '');
  }
- } else {
- lastEl.textContent = ''; chgEl.textContent = ''; chgEl.className = 'modal-chg';
- }
-
- // Avisa explicitamente quando falta dado (a pedido do Daniel — nunca deixar o gráfico
- // simplesmente "sumir" um trecho sem dizer por quê). `d.gaps` já vem filtrado só pros
- // vencimentos exibidos nesta view (focada ou as 6 juntas).
- const relevantGaps = (d.gaps || []).filter(g => maturities.some(m => m.year === g.year));
- if (relevantGaps.length) {
- gapsEl.innerHTML = relevantGaps.map(g => {
- const m = NTNB_MATURITIES.find(x => x.year === g.year);
- return `⚠ sem dado de NTN-B ${m ? m.label : g.year} entre ${g.from} e ${g.to}`;
- }).join('<br>');
- }
-
- // Min/max real dos dados, pra fixar os limites do eixo sem sobra de margem — usar
- // `bounds: 'data'` em vez disso PARECE equivalente, mas tem um efeito colateral feio: o
- // Chart.js força um tick extra bem em cima do valor exato de borda, além do último tick
- // "redondo" já gerado pelo algoritmo normal, e os dois ficam grudados/sobrepostos perto da
- // borda direita (bug real visto no gráfico). Fixar `min`/`max` direto evita isso — o
- // algoritmo de tick "bonito" já respeita esses limites sem precisar forçar um tick extra.
- const allX = datasets.flatMap(ds => ds.data.map(p => p.x));
- const xMin = allX.length ? Math.min(...allX) : undefined;
- const xMax = allX.length ? Math.max(...allX) : undefined;
-
- if (ntnbHistoryChart) ntnbHistoryChart.destroy();
- const ctx = document.getElementById('ntnb-history-chart').getContext('2d');
- ntnbHistoryChart = new Chart(ctx, {
- type: 'line',
- data: { datasets },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- // Voltou a ser 'index' — agora seguro porque todos os vencimentos compartilham a MESMA
- // grade de datas (ver comentário acima de `datasets`), então índice N é sempre o mesmo dia
- // em qualquer vencimento. Chegamos a usar 'x' (busca por valor, não por índice) numa
- // tentativa anterior de corrigir tooltips com datas erradas, mas 'x' tem seu próprio
- // problema quando os pontos são mais densos que os pixels disponíveis: pode casar MAIS DE UM
- // ponto da MESMA série no mesmo tooltip (bug real visto pelo Daniel — cada candidato/
- // vencimento aparecendo duplicado no tooltip da aba Eleições). Alinhar os dados de verdade
- // (aqui) resolve os dois problemas de uma vez, sem esse efeito colateral.
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: !ntnbHistoryFocus, labels: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, boxWidth: 10, padding: 8 } },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: {
- title: items => items.length ? ntnbDayIdxToLabel(items[0].parsed.x, true) : '',
- label: c => `${c.dataset.label}: ${num(c.parsed.y, 2)}%`,
- },
- },
- },
- scales: {
- // Eixo X NUMÉRICO (dia-índice), não categórico — ver comentário de ntnbDayIdx acima.
- // Não precisa de adapter de datas (moment/luxon): já formatamos o número de volta pra
- // data no próprio callback de tick/tooltip.
- x: {
- type: 'linear',
- // `min`/`max` fixos no valor real dos dados fazem o eixo começar/terminar exatamente no
- // primeiro/último ponto (pedido do Daniel) sem o efeito colateral de tick duplicado/
- // grudado na borda que `bounds: 'data'` causava (ver comentário acima de `xMin`/`xMax`).
- min: xMin, max: xMax,
- ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8, callback: v => ntnbDayIdxToLabel(v) },
- grid: { color: '#9aa1ac' },
- },
- // `precision: 2` força o PRÓPRIO Chart.js a só gerar valores de tick múltiplos de 0,01 —
- // só arredondar o texto exibido (`toFixed(2)`) não bastava: em horizontes curtos (5D/1M),
- // com a taxa variando menos de 0,1pp, o algoritmo de "números redondos" do Chart.js às
- // vezes escolhe um passo entre ticks que não é múltiplo de 0,01 (ex: 0,005), e dois ticks
- // diferentes (tipo 8,095 e 8,10) arredondavam pro mesmo texto exibido mesmo com 2 casas.
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, precision: 2, callback: v => v.toFixed(2) + '%' }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ // `gaps` já vem só pros vencimentos com buraco; filtra pros exibidos nesta visão.
+ ntnbGapsAtuais = (gaps || []).filter(gp => maturities.some(m => m.year === gp.year));
+ g.definir(defs, { janela });
+ g.chave = `${foco || 'todas'}|${usado}`;
  } catch (e) {
+ if (ntnbHistoryFocus !== foco || ntnbHistoryDays !== days) return;
  statusEl.textContent = 'erro ao carregar';
  console.error('NTN-B histórico', e);
+ } finally {
+ g.carregando(false);
  }
 }
 
@@ -3351,7 +3502,6 @@ async function loadNtnbHistory(days) {
 // bloco correspondente na aba "Bid Yield", ver aviso retornado pela API nesse caso).
 let bondsCache = [];
 let bondsHistoryCache = null; // série completa (ascendente) do papel/modo aberto no momento
-let bondsHistoryChart = null;
 let bondsHistoryDays = 130;
 let bondsHistoryName = null;
 let bondsMode = 'yield'; // 'yield' | 'price' — preço não tem sentido comparar com treasury
@@ -3479,7 +3629,6 @@ function openBondHistory(name) {
 
 function closeBondsHistory() {
  document.getElementById('bonds-history-overlay')?.classList.remove('active');
- if (bondsHistoryChart) { bondsHistoryChart.destroy(); bondsHistoryChart = null; }
 }
 
 function setBondsMode(mode) {
@@ -3513,106 +3662,93 @@ async function loadBondsHistory(days) {
  document.querySelectorAll('#bonds-history-overlay .bonds-date-range .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === String(days)));
  const statusEl = document.getElementById('bonds-history-status');
  const lastEl = document.getElementById('bonds-history-last');
- const chgEl = document.getElementById('bonds-history-chg');
  const noteEl = document.getElementById('bonds-history-note');
- statusEl.textContent = 'carregando…';
+ const spreadEl = document.getElementById('bonds-history-spread');
  noteEl.textContent = `${BONDS_MODE_LABEL[bondsMode]} · Refinitiv/Eikon`;
 
+ const nome = bondsHistoryName, modo = bondsMode;
+ const ehYield = modo === 'yield';
+ const fmt = (v) => (ehYield ? `${num(v, 2)}%` : num(v, 2));
+ const treasuryMaturity = document.getElementById('bonds-treasury-select').value;
+ const g = tfGrafico('bonds-history-chart', {
+ fmt, unidade: ehYield ? 'pp' : 'valor',
+ aoMudarJanela: (ss) => {
+ const s = ss[0];
+ if (!s?.primeiro || !s?.ultimo) { setC('bonds-history-chg', '', ''); return; }
+ const d = s.ultimo.value - s.primeiro.value;
+ setC('bonds-history-chg', `${d >= 0 ? '+' : ''}${num(d, 2)}${ehYield ? ' p.p.' : ''}`, d >= 0 ? 'pos' : 'neg');
+ },
+ });
+ const janela = days > 0 ? { pontos: days } : 'all';
+ const chave = `${nome}|${modo}|${treasuryMaturity}`;
+ if (g.chave === chave) { g.janela(janela); return; } // mesmo papel/modo/comparação: só a janela
+
+ statusEl.textContent = '';
+ // Trocar de papel limpa a tela na hora (não deixa o gráfico do papel anterior sob o título
+ // novo); trocar só o modo ou o treasury mantém o gráfico até o novo chegar.
+ if (!g.chave || g.chave.split('|')[0] !== nome) {
+ g.limpar();
+ lastEl.textContent = '';
+ setC('bonds-history-chg', '', '');
+ }
+ g.chave = null;
+ g.carregando(true);
  try {
  if (!bondsHistoryCache) {
- const r = await fetch(`/api/bonds?history=${bondsMode}&name=${encodeURIComponent(bondsHistoryName)}`);
+ const r = await fetch(`/api/bonds?history=${modo}&name=${encodeURIComponent(nome)}`);
  const d = await r.json();
  if (d.error) throw new Error(d.error);
  if (!d.history?.length) throw new Error(d.warning || 'sem histórico pra esse papel ainda');
+ if (nome !== bondsHistoryName || modo !== bondsMode) return;
  bondsHistoryCache = d.history
  .map(h => ({ ts: brDateToTs(h.date), date: h.date, value: h.value }))
  .sort((a, b) => a.ts - b.ts);
  }
+ const series = bondsHistoryCache;
 
- const full = bondsHistoryCache;
- const series = days > 0 ? full.slice(-days) : full;
- const labels = series.map(h => h.date.slice(0, 5) + '/' + h.date.slice(8, 10)); // DD/MM/AA
- const unit = bondsMode === 'yield' ? '%' : '';
- const fmt = (v) => bondsMode === 'yield' ? `${num(v, 2)}%` : num(v, 2);
-
- const treasuryMaturity = document.getElementById('bonds-treasury-select').value;
  let treasuryByDate = null;
- if (bondsMode === 'yield' && treasuryMaturity) {
+ if (ehYield && treasuryMaturity) {
  const tSeries = await fetchTreasurySeries(treasuryMaturity);
  treasuryByDate = new Map(tSeries.map(t => [t.date, t.value]));
  }
- statusEl.textContent = '';
+ if (nome !== bondsHistoryName || modo !== bondsMode
+ || treasuryMaturity !== document.getElementById('bonds-treasury-select').value) return;
 
  // Spread = yield do papel − yield do treasury, no último dia em que os dois têm dado
  // (nem sempre é o último ponto da série do papel — as duas fontes podem atualizar em dias
  // diferentes).
- const spreadEl = document.getElementById('bonds-history-spread');
+ spreadEl.textContent = ''; spreadEl.className = 'modal-chg';
  if (treasuryByDate) {
- let spreadVal = null;
  for (let i = series.length - 1; i >= 0; i--) {
  const tv = treasuryByDate.get(series[i].date);
- if (tv != null) { spreadVal = series[i].value - tv; break; }
+ if (tv == null) continue;
+ const sp = series[i].value - tv;
+ setC('bonds-history-spread', `spread vs UST ${treasuryMaturity}: ${sp >= 0 ? '+' : ''}${num(sp, 2)} p.p.`, sp >= 0 ? 'pos' : 'neg');
+ break;
  }
- if (spreadVal != null) {
- setC('bonds-history-spread', `spread vs UST ${treasuryMaturity}: ${spreadVal >= 0 ? '+' : ''}${num(spreadVal, 2)} p.p.`, spreadVal >= 0 ? 'pos' : 'neg');
- } else {
- spreadEl.textContent = ''; spreadEl.className = 'modal-chg';
  }
- } else {
- spreadEl.textContent = ''; spreadEl.className = 'modal-chg';
- }
+ lastEl.textContent = series.length ? fmt(series[series.length - 1].value) : '';
 
- if (series.length >= 2) {
- const first = series[0].value, last = series[series.length - 1].value;
- const chg = last - first;
- lastEl.textContent = fmt(last);
- setC('bonds-history-chg', `${chg >= 0 ? '+' : ''}${num(chg, 2)}${bondsMode === 'yield' ? ' p.p.' : ''}`, chg >= 0 ? 'pos' : 'neg');
- } else {
- lastEl.textContent = series[0] ? fmt(series[0].value) : '';
- chgEl.textContent = ''; chgEl.className = 'modal-chg';
- }
-
- const datasets = [{
- label: BONDS_MODE_LABEL[bondsMode], data: series.map(h => h.value),
- borderColor: '#1d4ed8', backgroundColor: '#1d4ed8', borderWidth: 1.8,
- pointRadius: 0, tension: .05, fill: false, spanGaps: true,
+ const defs = [{
+ nome: treasuryByDate ? BONDS_MODE_LABEL[modo] : '', cor: '#1d4ed8', espessura: 2,
+ dados: tfPontos(series.map(h => ({ t: h.ts / 1000, v: h.value }))),
  }];
  if (treasuryByDate) {
- datasets.push({
- label: `UST ${treasuryMaturity}`, data: series.map(h => treasuryByDate.get(h.date) ?? null),
- borderColor: '#6b7280', backgroundColor: '#6b7280', borderWidth: 1.5, borderDash: [4, 3],
- pointRadius: 0, tension: .05, fill: false, spanGaps: true,
+ // Só nas datas do papel (como antes): a comparação é dia a dia, não a série inteira do UST.
+ defs.push({
+ nome: `UST ${treasuryMaturity}`, cor: '#6b7280', espessura: 1.5, tracejado: true,
+ dados: tfPontos(series.map(h => ({ t: h.ts / 1000, v: treasuryByDate.get(h.date) }))),
  });
  }
-
- if (bondsHistoryChart) bondsHistoryChart.destroy();
- const ctx = document.getElementById('bonds-history-chart').getContext('2d');
- bondsHistoryChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: !!treasuryByDate, labels: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, boxWidth: 10, padding: 8 } },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, callback: v => v.toFixed(1) + unit }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ g.definir(defs, { janela });
+ g.chave = chave;
  } catch (e) {
+ if (nome !== bondsHistoryName || modo !== bondsMode) return;
+ g.limpar();
  statusEl.textContent = `erro ao carregar (${e.message})`;
  console.error('Bonds histórico', e);
+ } finally {
+ g.carregando(false);
  }
 }
 
@@ -3638,7 +3774,11 @@ function renderTickerNewsList(items) {
 }
 
 document.addEventListener('keydown', e => {
- if (e.key === 'Escape') { closeChart(); closeSources(); closeTickerNews(); closeNtnbHistory(); closeDiHistory(); }
+ if (e.key !== 'Escape') return;
+ // 1º Esc com uma medição na tela só apaga a medição; o seguinte fecha a janela.
+ if (tfLimparMedidas()) return;
+ closeChart(); closeSources(); closeTickerNews(); closeNtnbHistory(); closeDiHistory();
+ closeTreasuryHistory(); closeBondsHistory(); closeEtfHistory();
 });
 
 // Formata "YYYY-MM-DD" direto como texto (sem passar por Date) — evita que o fuso
@@ -3659,17 +3799,28 @@ function historyRangeCovering(dateStr) {
 
 // "Desde o Início": desempenho do papel a partir do dia em que a posição foi aberta
 // (fechamento daquela data = base 100). Papéis com 2 datas de entrada mostram 2 linhas.
+// Botão de período → janela visível. O gráfico sempre carrega 5 anos de uma vez; os botões só
+// mudam o que aparece (instantâneo), e dá pra arrastar pra trás além da janela escolhida.
+const MODAL_JANELAS = { '1mo': { meses: 1 }, '3mo': { meses: 3 }, ytd: { ytd: true }, '1y': { meses: 12 }, '5y': 'all' };
+const MODAL_RANGE_DADOS = '5y';
+let modalReq = 0; // descarta resposta atrasada quando outro carregamento já começou
+
 async function loadModalChartInception(ticker) {
- const range = 'inception';
  const statusEl = document.getElementById('modal-chart-status');
  const entryDates = SINGLES_ENTRY_DATES[ticker];
- if (!entryDates) { statusEl.textContent = 'sem data de entrada cadastrada pra este ativo'; return; }
- statusEl.textContent = 'carregando…';
+ const g = tfGrafico('modal-chart', { fmt: v => num(v, 1), unidade: 'valor', indexado: false, legendaPct: false, aoMudarJanela: null });
+ if (!entryDates) { g.limpar(); g.chave = null; statusEl.textContent = 'sem data de entrada cadastrada pra este ativo'; return; }
+ const chave = `inception|${ticker}`;
+ if (g.chave === chave) { g.janela('all'); return; }
+ const req = ++modalReq;
+ g.limpar();
+ g.chave = null;
+ g.carregando(true);
 
  try {
  const fetchRange = historyRangeCovering(entryDates[0]);
  let series = await yahooHistory(ticker, fetchRange);
- if (ticker !== modalTicker || modalRange !== range) return;
+ if (req !== modalReq) return;
  if (!series.length) throw new Error('sem dados');
 
  // Se há um preço de entrada registrado manualmente pra essa data (operação feita no
@@ -3689,90 +3840,48 @@ async function loadModalChartInception(ticker) {
 
  const startIdx = Math.min(...entryIdxs);
  const trimmed = series.slice(startIdx);
- const labels = trimmed.map(d => fmtDate(new Date(d.ts * 1000)));
  // Uma cor por tranche. Precisa ter pelo menos tantas cores quanto o ativo com mais datas de
  // entrada em SINGLES_ENTRY_DATES (hoje o ouro, com três) — faltando cor, a linha extra sairia
- // sem `borderColor` definido.
+ // sem cor definida.
  const palette = ['#d9530f', '#1f8fc9', '#16a34a', '#7c3aed'];
 
- const datasets = entryDates.map((entryDate, i) => {
+ const defs = entryDates.map((entryDate, i) => {
  const basePrice = priceOverrides?.[entryDate] ?? series[entryIdxs[i]].p;
- const data = trimmed.map((d, j) => ((startIdx + j) >= entryIdxs[i] ? (d.p / basePrice) * 100 : null));
- const label = entryDates.length > 1 ? `Entrada ${i + 1} (${fmtEntryDate(entryDate)})` : 'Desde a entrada';
- return { label, data, borderColor: palette[i], backgroundColor: palette[i], borderWidth: 1.5, pointRadius: 0, tension: .05, fill: false, spanGaps: false };
+ return {
+ nome: entryDates.length > 1 ? `Entrada ${i + 1} (${fmtEntryDate(entryDate)})` : '',
+ cor: palette[i],
+ dados: tfPontos(trimmed.map((d, j) => ({ t: d.ts, v: (startIdx + j) >= entryIdxs[i] ? (d.p / basePrice) * 100 : null }))),
+ };
  });
 
- statusEl.textContent = '';
- const lastClose = trimmed[trimmed.length - 1].p;
- setV('modal-last', num(lastClose, 2));
+ setV('modal-last', num(trimmed[trimmed.length - 1].p, 2));
  if (entryDates.length === 1) {
- const lastNorm = datasets[0].data[datasets[0].data.length - 1];
- const chg = lastNorm - 100;
+ const vals = defs[0].dados;
+ const chg = vals[vals.length - 1].value - 100;
  setC('modal-chg', pct(chg), chg >= 0 ? 'pos' : 'neg');
  } else {
  setC('modal-chg', '', '');
  }
-
- if (modalChart) modalChart.destroy();
- const ctx = document.getElementById('modal-chart').getContext('2d');
- modalChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: entryDates.length > 1, labels: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, boxWidth: 10 } },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 1)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, callback: v => v.toFixed(0) }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ g.definir(defs, { janela: 'all' });
+ g.chave = chave;
  } catch (e) {
- if (ticker !== modalTicker || modalRange !== range) return;
+ if (req !== modalReq) return;
  statusEl.textContent = 'erro ao carregar';
  console.error('modal chart inception', ticker, e);
+ } finally {
+ if (req === modalReq) g.carregando(false);
  }
 }
 
 // ── Comparação de ativos no mesmo gráfico ────────────────────────────────────
-// Com um ou mais ativos em comparação, o gráfico troca de preço para BASE 100: ativos de
-// preços muito diferentes (ouro a 4.000 e um ETF a 80) só são comparáveis em desempenho
-// relativo. Sem comparação nenhuma, o gráfico segue mostrando o preço, como sempre.
+// Com um ou mais ativos em comparação, o eixo troca de preço para BASE 100 no início da janela
+// visível (modo "IndexedTo100" da biblioteca — rebaseia sozinho ao dar zoom ou arrastar): ativos
+// de preços muito diferentes (ouro a 4.000 e um ETF a 80) só são comparáveis em desempenho
+// relativo. A legenda mostra o preço e a variação de cada um desde o início da janela.
+// Sem comparação nenhuma, o gráfico segue mostrando o preço, como sempre.
 const CMP_CORES = ['#1d4ed8', '#c98f00', '#c9368f', '#0f9aa4'];
 const CMP_MAX = 4;
 let modalCompare = []; // [{ ticker, nome }]
-
-const diaISO = (ts) => new Date(ts * 1000).toISOString().slice(0, 10);
-
-// Projeta uma série sobre as datas da série base, repetindo o último valor conhecido nos dias
-// em que o ativo não negociou (feriado local, bolsa diferente). Antes do primeiro preço
-// conhecido fica null — buraco de verdade, não inventa dado.
-function alinharSerie(base, serie) {
- const porDia = new Map();
- serie.forEach(d => porDia.set(diaISO(d.ts), d.p));
- let ultimo = null;
- return base.map(b => {
- const v = porDia.get(diaISO(b.ts));
- if (v != null) ultimo = v;
- return ultimo;
- });
-}
-
-const base100 = (vals) => {
- const ref = vals.find(v => v != null);
- return ref ? vals.map(v => (v == null ? null : (v / ref) * 100)) : vals;
-};
 
 function renderCompareBar() {
  const bar = document.getElementById('modal-compare-bar');
@@ -3805,84 +3914,67 @@ async function loadModalChart(range) {
  modalRange = range;
  const ticker = modalTicker;
  document.querySelectorAll('#modal-overlay .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === range));
-
  const statusEl = document.getElementById('modal-chart-status');
- statusEl.textContent = 'carregando…';
+ statusEl.textContent = '';
 
  // "Desde o início" tem sua própria lógica de tranches e não combina com comparação.
  if (range === 'inception') { modalCompare = []; renderCompareBar(); await loadModalChartInception(ticker); return; }
  renderCompareBar();
 
+ const comparando = modalCompare.length > 0;
+ const g = tfGrafico('modal-chart', {
+ fmt: v => num(v, 2), unidade: 'valor', indexado: comparando, legendaPct: comparando,
+ aoMudarJanela: (ss) => {
+ const s = ss[0];
+ if (!s?.primeiro || !s?.ultimo) return;
+ const chg = (s.ultimo.value / s.primeiro.value - 1) * 100;
+ setC('modal-chg', pct(chg), chg >= 0 ? 'pos' : 'neg');
+ if (!comparando) tfRecolorir(s, chg >= 0);
+ },
+ });
+ const chave = [ticker, ...modalCompare.map(c => c.ticker)].join('|');
+ if (g.chave === chave) { g.janela(MODAL_JANELAS[range]); return; } // mesmo dado: só a janela
+
+ const req = ++modalReq;
+ // Outro ativo: limpa na hora (nada de gráfico antigo sob o título novo). Só mudou a comparação:
+ // mantém o gráfico até o novo chegar.
+ if (!g.chave || g.chave.split('|')[0] !== ticker) {
+ g.limpar();
+ setV('modal-last', '…');
+ setC('modal-chg', '', '');
+ }
+ g.chave = null;
+ g.carregando(true);
+
  try {
- const series = await yahooHistory(ticker, range);
- // ignora resposta obsoleta: usuário já trocou de índice/janela enquanto esta requisição estava em voo
- if (ticker !== modalTicker || range !== modalRange) return;
+ const [series, ...extras] = await Promise.all([
+ yahooHistory(ticker, MODAL_RANGE_DADOS),
+ ...modalCompare.map(c => yahooHistory(c.ticker, MODAL_RANGE_DADOS).catch(() => [])),
+ ]);
+ if (req !== modalReq) return;
  if (!series.length) throw new Error('sem dados');
 
- const comparando = modalCompare.length > 0;
- const extras = comparando
- ? await Promise.all(modalCompare.map(c => yahooHistory(c.ticker, range).catch(() => [])))
- : [];
- if (ticker !== modalTicker || range !== modalRange) return;
- statusEl.textContent = '';
-
- const labels = series.map(d => fmtDate(new Date(d.ts * 1000)));
- const prices = series.map(d => d.p);
- const first = prices[0], last = prices[prices.length - 1];
- const chg = ((last - first) / first) * 100;
-
- setV('modal-last', num(last, 2));
- setC('modal-chg', pct(chg), chg >= 0 ? 'pos' : 'neg');
-
- const linha = (data, cor, label) => ({
- label, data, borderColor: cor, backgroundColor: cor,
- borderWidth: 1.5, pointRadius: 0, tension: .05, fill: false, spanGaps: false,
+ setV('modal-last', num(series[series.length - 1].p, 2));
+ const base = tfPontos(series.map(d => ({ t: d.ts, v: d.p })));
+ const defs = [{ nome: comparando ? ticker : '', cor: comparando ? '#0b0e14' : TF_VERDE, dados: base }];
+ extras.forEach((s, i) => {
+ if (!s.length) return;
+ // Corta no início da série principal: comparar só onde os dois existem.
+ const dados = tfPontos(s.map(d => ({ t: d.ts, v: d.p }))).filter(p => p.time >= base[0].time);
+ defs.push({ nome: modalCompare[i].ticker, cor: CMP_CORES[i % CMP_CORES.length], dados });
  });
-
- const datasets = comparando
- ? [linha(base100(prices), '#0b0e14', ticker)].concat(
- extras.map((s, i) => linha(
- s.length ? base100(alinharSerie(series, s)) : [],
- CMP_CORES[i % CMP_CORES.length],
- modalCompare[i].ticker,
- )))
- : [linha(prices, chg >= 0 ? '#0a9b58' : '#d92d3f', ticker)];
-
- if (modalChart) modalChart.destroy();
- const ctx = document.getElementById('modal-chart').getContext('2d');
- modalChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: comparando, labels: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, boxWidth: 10, padding: 8 } },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: comparando
- ? { label: c => `${c.dataset.label}: ${num(c.parsed.y, 1)} (${pct(c.parsed.y - 100)})` }
- : { label: c => num(c.parsed.y, 2) },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 } }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ g.definir(defs, { janela: MODAL_JANELAS[range] });
+ g.chave = chave;
  } catch (e) {
- if (ticker !== modalTicker || range !== modalRange) return;
+ if (req !== modalReq) return;
  statusEl.textContent = 'erro ao carregar';
  console.error('modal chart', ticker, e);
+ } finally {
+ if (req === modalReq) g.carregando(false);
  }
 }
 
-let pfLineChart = null, pfScatterChart = null, pfRange = '3mo';
+let pfScatterChart = null, pfRange = '3mo';
 let pfTickerIdx = {}; // ticker → dataset index in both charts
 
 function togglePfTicker(card) {
@@ -3891,23 +3983,43 @@ function togglePfTicker(card) {
  const visible = !card.classList.contains('pf-hidden');
  const idx = pfTickerIdx[ticker];
  if (idx == null) return;
- [pfLineChart, pfScatterChart].forEach(ch => {
+ tfGraficos.get('pf-line-chart')?.visivel(idx, visible);
+ [pfScatterChart].forEach(ch => {
  if (!ch) return;
  ch.setDatasetVisibility(idx, visible);
  ch.update();
  });
 }
 
-async function yahooHistory(ticker, range) {
- const fetchRange = range === 'ytd' ? '1y' : range;
+// Cache curto do histórico diário: reabrir o mesmo gráfico, trocar de período ou ir e voltar
+// entre abas não baixa tudo de novo. 3 min basta — histórico diário só muda no último ponto, e
+// nada do ciclo automático de 60s passa por aqui (só cliques). Pedidos iguais em voo são
+// compartilhados; um erro sai do cache pra próxima tentativa buscar de novo.
+const YAHOO_HIST_TTL_MS = 3 * 60 * 1000;
+const yahooHistCache = new Map(); // `${ticker}|${range}` -> { t, p: Promise<série crua> }
+function yahooHistRaw(ticker, fetchRange) {
+ const chave = `${ticker}|${fetchRange}`;
+ const hit = yahooHistCache.get(chave);
+ if (hit && Date.now() - hit.t < YAHOO_HIST_TTL_MS) return hit.p;
+ const p = (async () => {
  const r = await fetch(`/api/yahoo?t=${encodeURIComponent(ticker)}&range=${fetchRange}`);
  if (!r.ok) throw new Error(`${ticker}: ${r.status}`);
  const d = await r.json();
  const res = d?.chart?.result?.[0];
  if (!res) throw new Error(`sem dados: ${ticker}`);
- const ts = res.timestamp;
+ const ts = res.timestamp || [];
  const px = res.indicators.adjclose?.[0]?.adjclose ?? res.indicators.quote[0].close;
- let series = ts.map((t, i) => ({ ts: t, p: px[i] })).filter(d => d.p != null);
+ return ts.map((t, i) => ({ ts: t, p: px[i] })).filter(d => d.p != null);
+ })();
+ p.catch(() => yahooHistCache.delete(chave));
+ yahooHistCache.set(chave, { t: Date.now(), p });
+ return p;
+}
+
+async function yahooHistory(ticker, range) {
+ const fetchRange = range === 'ytd' ? '1y' : range;
+ // Cópia: quem chama pode montar arrays novos em cima, mas nunca deve alterar o do cache.
+ let series = (await yahooHistRaw(ticker, fetchRange)).slice();
 
  if (range === 'ytd') {
  // base = último preço disponível em 31/12 do ano anterior
@@ -4516,7 +4628,6 @@ const ETFS = {
  ],
  },
 };
-let etfCharts = {};
 
 // Gera os cards da aba a partir de Object.entries(ETFS) — chamada uma vez (ver switchTab)
 // antes do primeiro loadEtfs(). Sem isso, os elementos #etf-{key}-val/-holdings/-chart que
@@ -4529,13 +4640,14 @@ function renderEtfCards() {
  <div id="etf-${key}-holdings"></div>
  <div class="pf-chart-box row-click" data-etf-key="${key}">
  <div class="pf-chart-title" id="etf-${key}-chart-title">Índice Ponderado · base 100</div>
- <canvas id="etf-${key}-chart"></canvas>
+ <div id="etf-${key}-chart" class="tf-chart"></div>
  </div>
  </div>
  `).join('');
- // O gráfico já usa arrastar-pra-medir (dragRange) — um onclick simples também dispararia
- // ao SOLTAR o clique depois de arrastar (mousedown/mouseup no mesmo elemento = 'click' no
- // DOM mesmo com movimento no meio). Por isso o clique-pra-abrir-modal só dispara se o
+ // O gráfico do card não arrasta (interativo: false em desenharEtfCard), mas o cuidado continua
+ // valendo: um onclick simples também dispararia ao SOLTAR o clique depois de arrastar o mouse
+ // (mousedown/mouseup no mesmo elemento = 'click' no DOM mesmo com movimento no meio). Por
+ // isso o clique-pra-abrir-modal só dispara se o
  // ponteiro não se moveu mais que alguns pixels entre pointerdown e pointerup.
  grid.querySelectorAll('.pf-chart-box[data-etf-key]').forEach(el => {
  let downX = 0, downY = 0, dragged = false;
@@ -4650,7 +4762,6 @@ function computeEtfIndexFromIntraResults(etf, intraResults) {
 // Mesmo padrão do DI Futuro/Treasury (openDiHistory/openTreasuryHistory): clicar no gráfico
 // pequeno do card abre um modal maior, com seus próprios botões de range, independente do
 // range selecionado pra aba inteira (loadEtfs).
-let etfHistoryChart = null;
 let etfHistoryKey = null;
 
 function openEtfHistory(key) {
@@ -4664,54 +4775,61 @@ function closeEtfHistory() {
  document.getElementById('etf-history-overlay')?.classList.remove('active');
 }
 
+// Série do índice do setor no formato do gráfico. Intradiário vai deslocado pro fuso local
+// (a biblioteca lê horário em UTC — ver tfLocal).
+function etfPontos(dates, indexSeries, intraday) {
+ return tfPontos(dates.map((d, i) => {
+ const ts = d.getTime() / 1000;
+ return { t: intraday ? tfLocal(ts) : ts, v: indexSeries[i] };
+ }), { diario: !intraday });
+}
+
+// Gráfico pequeno do card: só a linha guia (sem zoom/arrasto) — o clique abre o modal ampliado.
+function desenharEtfCard(key, etf, dates, indexSeries, intraday) {
+ const g = tfGrafico(`etf-${key}-chart`, { interativo: false, fontSize: 10, intraday, fmt: v => num(v, 1) });
+ g.definir([{ nome: '', cor: '#d9530f', dados: etfPontos(dates, indexSeries, intraday) }], { janela: 'all' });
+}
+
+let etfHistoryRange = null;
 async function loadEtfHistoryChart(range) {
+ etfHistoryRange = range;
  document.querySelectorAll('#etf-history-overlay .range-btn').forEach(b => b.classList.toggle('active', b.dataset.r === range));
- const etf = ETFS[etfHistoryKey];
+ const key = etfHistoryKey;
+ const etf = ETFS[key];
+ const intraday = range === 'intraday';
  const statusEl = document.getElementById('etf-history-status');
  const lastEl = document.getElementById('etf-history-last');
- statusEl.textContent = 'carregando…';
- lastEl.textContent = ''; setC('etf-history-chg', '', '');
+ const g = tfGrafico('etf-history-chart', { fmt: v => num(v, 2), unidade: 'valor', intraday, aoMudarJanela: null });
+ const chave = `${key}|${range}`;
+ if (g.chave === chave) { g.janela('all'); return; }
 
+ statusEl.textContent = '';
+ if (!g.chave || g.chave.split('|')[0] !== key) {
+ g.limpar();
+ lastEl.textContent = '';
+ setC('etf-history-chg', '', '');
+ }
+ g.chave = null;
+ g.carregando(true);
  try {
- const idx = range === 'intraday'
+ const idx = intraday
  ? computeEtfIndexFromIntraResults(etf, await Promise.allSettled(etf.holdings.map(h => etfDedupedFetch(`intraday:${h.ticker}`, () => yahooIntraday(h.ticker)))))
  : computeEtfIndexFromHistResults(etf, await Promise.allSettled(etf.holdings.map(h => etfDedupedFetch(`hist:${h.ticker}:${range}`, () => yahooHistory(h.ticker, range)))));
+ if (etfHistoryKey !== key || etfHistoryRange !== range) return;
  if (!idx) throw new Error('sem dados');
- statusEl.textContent = '';
 
  const { dates, indexSeries, totalRet } = idx;
- const labels = dates.map(range === 'intraday' ? fmtShortDateTime : fmtDate);
  lastEl.textContent = num(indexSeries[indexSeries.length - 1], 2);
  setC('etf-history-chg', `${totalRet >= 0 ? '+' : ''}${num(totalRet * 100, 2)}%`, totalRet >= 0 ? 'pos' : 'neg');
-
- if (etfHistoryChart) etfHistoryChart.destroy();
- const ctx = document.getElementById('etf-history-chart').getContext('2d');
- etfHistoryChart = new Chart(ctx, {
- type: 'line',
- data: { labels, datasets: [{ data: indexSeries, borderColor: '#d9530f', backgroundColor: '#d9530f', borderWidth: 1.5, pointRadius: 0, tension: .05, fill: false }] },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: false },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 9 }, bodyFont: { family: 'JetBrains Mono', size: 9 },
- callbacks: { label: c => `Índice: ${num(c.parsed.y, 2)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 9 }, callback: v => v.toFixed(1) }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ g.definir([{ nome: '', cor: '#d9530f', dados: etfPontos(dates, indexSeries, intraday) }], { janela: 'all' });
+ g.chave = chave;
  } catch (e) {
+ if (etfHistoryKey !== key || etfHistoryRange !== range) return;
+ g.limpar();
  statusEl.textContent = 'erro ao carregar';
- console.error('ETF histórico', etfHistoryKey, e);
+ console.error('ETF histórico', key, e);
+ } finally {
+ if (etfHistoryKey === key && etfHistoryRange === range) g.carregando(false);
  }
 }
 
@@ -4769,39 +4887,7 @@ async function loadOneEtfIntraday(key, etf) {
  const { dates, indexSeries, totalRet } = idx;
  valEl.innerHTML = `<span class="${totalRet >= 0 ? 'pos' : 'neg'}">${totalRet >= 0 ? '+' : ''}${num(totalRet * 100, 1)}%</span>`;
 
- const labels = dates.map(fmtShortDateTime);
- if (etfCharts[key]) etfCharts[key].destroy();
- const ctx = document.getElementById(`etf-${key}-chart`).getContext('2d');
- etfCharts[key] = new Chart(ctx, {
- type: 'line',
- data: {
- labels,
- datasets: [{
- label: etf.name, data: indexSeries,
- borderColor: '#d9530f', backgroundColor: '#d9530f', borderWidth: 2, fill: false,
- pointRadius: 0, tension: 0,
- }],
- },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: false },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 8 }, bodyFont: { family: 'JetBrains Mono', size: 8 },
- callbacks: { label: c => `Índice: ${c.parsed.y.toFixed(2)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 8 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 8 }, callback: v => v.toFixed(1) }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ desenharEtfCard(key, etf, dates, indexSeries, true);
 }
 
 async function loadOneEtf(key, etf, range) {
@@ -4847,39 +4933,7 @@ async function loadOneEtf(key, etf, range) {
  const { dates, indexSeries, totalRet } = idx;
  valEl.innerHTML = `<span class="${totalRet >= 0 ? 'pos' : 'neg'}">${totalRet >= 0 ? '+' : ''}${num(totalRet * 100, 1)}%</span>`;
 
- const labels = dates.map(fmtDate);
- if (etfCharts[key]) etfCharts[key].destroy();
- const ctx = document.getElementById(`etf-${key}-chart`).getContext('2d');
- etfCharts[key] = new Chart(ctx, {
- type: 'line',
- data: {
- labels,
- datasets: [{
- label: etf.name, data: indexSeries,
- borderColor: '#d9530f', backgroundColor: '#d9530f', borderWidth: 2, fill: false,
- pointRadius: 0, tension: 0,
- }],
- },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { display: false },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 8 }, bodyFont: { family: 'JetBrains Mono', size: 8 },
- callbacks: { label: c => `Índice: ${c.parsed.y.toFixed(1)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 10 }, callback: v => v.toFixed(0) }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ desenharEtfCard(key, etf, dates, indexSeries, false);
 }
 
 function calcStats(prices) {
@@ -4961,45 +5015,16 @@ async function loadPortfolio(range) {
  </div>`
  ).join('');
 
- const labels = dates.map(fmtDate);
-
- // line chart
- if (pfLineChart) pfLineChart.destroy();
- const lCtx = document.getElementById('pf-line-chart').getContext('2d');
- pfLineChart = new Chart(lCtx, {
- type: 'line',
- data: {
- labels,
- datasets: [
- ...validTickers.map((t, i) => ({
- label: t, data: normalized[i],
- borderColor: validColors[i], backgroundColor: validColors[i], borderWidth: 1, fill: false,
- pointRadius: 0, tension: 0,
- })),
- { label: 'PORTFÓLIO SN', data: portNorm, borderColor: '#d9530f', backgroundColor: '#d9530f', borderWidth: 2.5, borderDash: [5,3], fill: false, pointRadius: 0, tension: 0 },
- ...validBenchmarks.map((b, i) => ({ label: b.label, data: benchNorms[i], borderColor: b.color, backgroundColor: b.color, borderWidth: 2.5, borderDash: [5,3], fill: false, pointRadius: 0, tension: 0 })),
- ],
- },
- options: {
- responsive: true, animation: false, maintainAspectRatio: false,
- interaction: { mode: 'index', intersect: false },
- events: ['mousedown', 'mousemove', 'mouseup', 'mouseout', 'click', 'touchstart', 'touchmove', 'touchend'],
- plugins: {
- dragRange: { enabled: true },
- legend: { labels: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 10 }, boxWidth: 12, padding: 10, usePointStyle: false } },
- tooltip: {
- backgroundColor: '#ffffff', borderColor: '#7d8794', borderWidth: 1,
- titleColor: '#2b3140', bodyColor: '#2b3140',
- titleFont: { family: 'JetBrains Mono', size: 8 }, bodyFont: { family: 'JetBrains Mono', size: 8 },
- callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}` },
- },
- },
- scales: {
- x: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 }, grid: { color: '#9aa1ac' } },
- y: { ticks: { color: '#6b7280', font: { family: 'JetBrains Mono', size: 10 }, callback: v => v.toFixed(0) }, grid: { color: '#9aa1ac' } },
- },
- },
- });
+ // Desempenho relativo (base 100). Sem zoom pela roda aqui (o gráfico fica no meio da página e
+ // roubaria a rolagem); arrastar, Shift+arrastar e duplo clique funcionam normalmente.
+ const tsPf = dates.map(d => d.getTime() / 1000);
+ const serie = (vals) => tfPontos(vals.map((v, i) => ({ t: tsPf[i], v })));
+ const gPf = tfGrafico('pf-line-chart', { roda: false, fmt: v => num(v, 1), unidade: 'valor', margemTopo: 0.24 });
+ gPf.definir([
+ ...validTickers.map((t, i) => ({ nome: t, cor: validColors[i], espessura: 1.5, dados: serie(normalized[i]), ultimoValor: false })),
+ { nome: 'PORTFÓLIO SN', cor: '#d9530f', espessura: 3, tracejado: true, dados: serie(portNorm) },
+ ...validBenchmarks.map((b, i) => ({ nome: b.label, cor: b.color, espessura: 2.5, tracejado: true, dados: serie(benchNorms[i]), ultimoValor: false })),
+ ], { janela: 'all' });
 
  // scatter chart
  if (pfScatterChart) pfScatterChart.destroy();
