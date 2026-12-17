@@ -626,6 +626,11 @@
  }
  .tf-med-cab { color: var(--dim); font-size: 10.5px; margin-bottom: 2px; }
  .tf-dica { font-family: var(--sans); font-size: 10px; color: var(--dim); margin-top: 8px; letter-spacing: .1px; }
+ .tf-dica .so-toque { display: none; }
+ @media (hover: none) and (pointer: coarse) {
+ .tf-dica .so-mouse { display: none; }
+ .tf-dica .so-toque { display: inline; }
+ }
 
  .sources-box { width: min(620px, 92vw); max-height: 82vh; display: flex; flex-direction: column; }
  .sources-body { overflow-y: auto; padding-right: 6px; }
@@ -1366,7 +1371,7 @@
  <div class="modal-status" id="modal-chart-status"></div>
  <div id="modal-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  </div>
 </div>
 
@@ -1392,7 +1397,7 @@
  <div class="modal-status" id="ntnb-history-status"></div>
  <div id="ntnb-history-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  <div class="dim2" id="ntnb-history-gaps" style="font-size:10.5px; margin-top:8px; line-height:1.5;"></div>
  </div>
 </div>
@@ -1419,7 +1424,7 @@
  <div class="modal-status" id="di-history-status"></div>
  <div id="di-history-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  </div>
 </div>
 
@@ -1445,7 +1450,7 @@
  <div class="modal-status" id="treasury-history-status"></div>
  <div id="treasury-history-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  </div>
 </div>
 
@@ -1489,7 +1494,7 @@
  <div class="modal-status" id="bonds-history-status"></div>
  <div id="bonds-history-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  </div>
 </div>
 
@@ -1516,7 +1521,7 @@
  <div class="modal-status" id="etf-history-status"></div>
  <div id="etf-history-chart" class="tf-chart"></div>
  </div>
- <div class="tf-dica">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</div>
+ <div class="tf-dica"><span class="so-mouse">Roda do mouse: zoom · arrastar: mover · Shift + arrastar: medir variação · duplo clique: volta ao período</span><span class="so-toque">Arraste o dedo no gráfico: medir variação · pinça: zoom · dois toques: volta ao período</span></div>
  </div>
 </div>
 
@@ -2948,6 +2953,7 @@ async function loadHeatmap() {
 // Janela: 'all' | { meses: n } | { dias: n } | { pontos: n } | { ytd: true }
 const TF_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const tf2 = (n) => String(n).padStart(2, '0');
+const TF_FOLGA = 2; // barras vazias à direita do último ponto (ver rightOffset em tfCriar)
 // Os horários vão pro gráfico já "no relógio certo" e são lidos sempre em UTC: diário = meia-noite
 // UTC do dia do pregão; intradiário = deslocado pro fuso local (ver tfLocal).
 function tfDia(t) { const d = new Date(t * 1000); return `${tf2(d.getUTCDate())}/${tf2(d.getUTCMonth() + 1)}/${String(d.getUTCFullYear()).slice(2)}`; }
@@ -3034,7 +3040,10 @@ function tfCriar(el, base) {
   grid: { vertLines: { color: 'rgba(15,23,42,.04)' }, horzLines: { color: 'rgba(15,23,42,.07)' } },
   rightPriceScale: { borderColor: '#e2dfd7', scaleMargins: { top: base.margemTopo ?? 0.14, bottom: 0.06 } },
   timeScale: {
-   borderColor: '#e2dfd7', fixLeftEdge: true, fixRightEdge: true, rightOffset: 0,
+   // rightOffset: folga de TF_FOLGA barras depois do último ponto. Sem ela o último ponto ficava
+   // colado na borda, cortado ao meio e em cima do eixo de preço — difícil de alcançar ao medir
+   // (reclamação do Daniel, 17/12/2026).
+   borderColor: '#e2dfd7', fixLeftEdge: true, fixRightEdge: true, rightOffset: TF_FOLGA,
    lockVisibleTimeRangeOnResize: true, timeVisible: false, secondsVisible: false,
    tickMarkFormatter: (t, tipo) => tfTick(t, tipo),
   },
@@ -3044,7 +3053,7 @@ function tfCriar(el, base) {
    priceFormatter: (v) => st.fmt(v),
    timeFormatter: (t) => (st.intraday ? tfDiaHora(t) : tfDia(t)),
   },
-  handleScroll: interativo ? { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false } : false,
+  handleScroll: interativo ? { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: false, vertTouchDrag: false } /* no toque, arrastar = medir */ : false,
   handleScale: interativo
    ? { mouseWheel: base.roda !== false, pinch: true, axisPressedMouseMove: { time: true, price: false }, axisDoubleClickReset: true }
    : false,
@@ -3116,7 +3125,7 @@ function tfCriar(el, base) {
    i = tempos.findIndex((t) => t >= d.getTime() / 1000);
   }
   if (i <= 0) { ts.fitContent(); return; }
-  ts.setVisibleLogicalRange({ from: i, to: n - 1 });
+  ts.setVisibleLogicalRange({ from: i, to: n - 1 + TF_FOLGA });
  }
 
  function definir(defs, opc = {}) {
@@ -3206,6 +3215,54 @@ function tfCriar(el, base) {
   }, true);
   // Duplo clique: volta pro período escolhido nos botões (desfaz zoom/arrasto).
   host.addEventListener('dblclick', () => aplicarJanela(janelaAtual));
+
+  // ── Celular: arrastar o dedo NA HORIZONTAL mede a variação (como era antes da troca de
+  // biblioteca — no celular não existe Shift). Arrastar na vertical rola a página normalmente
+  // (importa no gráfico do Portfólio, que fica no meio da página); pinça continua dando zoom.
+  // Um toque apaga a medição; dois toques rápidos voltam pro período dos botões.
+  let toque = null; // { x0, y0, modo: null | 'medir' | 'rolar' }
+  let ultimoToque = 0;
+  host.addEventListener('touchstart', (e) => {
+   if (e.touches.length !== 1) { // segundo dedo = pinça: abandona a medição em curso
+    if (toque?.modo === 'medir' && med) { med.arrastando = false; if (med.a === med.b) med = null; desenharMedida(); }
+    toque = null;
+    return;
+   }
+   toque = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, modo: null };
+  }, { capture: true, passive: true });
+  host.addEventListener('touchmove', (e) => {
+   if (!toque || e.touches.length !== 1) return;
+   const t = e.touches[0];
+   if (!toque.modo) {
+    const dx = Math.abs(t.clientX - toque.x0), dy = Math.abs(t.clientY - toque.y0);
+    if (dx < 8 && dy < 8) return; // ainda não dá pra saber a direção
+    toque.modo = dx >= dy ? 'medir' : 'rolar';
+    if (toque.modo === 'medir') {
+     const i = idxEm(toque.x0);
+     if (i == null) { toque.modo = 'rolar'; return; }
+     med = { a: i, b: i, arrastando: true };
+    }
+   }
+   if (toque.modo !== 'medir') return;
+   // Captura + stopPropagation: a biblioteca não vê o movimento (senão arrastaria o gráfico).
+   e.preventDefault();
+   e.stopPropagation();
+   const i = idxEm(t.clientX);
+   if (i != null && i !== med.b) { med.b = i; desenharMedida(); }
+  }, { capture: true, passive: false });
+  host.addEventListener('touchend', () => {
+   if (toque?.modo === 'medir' && med) {
+    med.arrastando = false;
+    if (med.a === med.b) med = null;
+    desenharMedida();
+   } else if (toque && !toque.modo) { // toque simples, sem arrastar
+    const agora = Date.now();
+    if (med) { med = null; desenharMedida(); }
+    if (agora - ultimoToque < 320) aplicarJanela(janelaAtual);
+    ultimoToque = agora;
+   }
+   toque = null;
+  }, true);
  }
  // Globais: o arrasto pode terminar fora do gráfico.
  const aoMover = (e) => {
