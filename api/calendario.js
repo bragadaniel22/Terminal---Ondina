@@ -5,7 +5,8 @@
 //     LIMITES: só a semana corrente (domingo a sábado — os feeds de semana seguinte/anterior dão
 //     404, testado em 21/12/2026), sem o resultado ("actual"), e é um feed não oficial.
 //   • IBGE (API oficial de calendário): IPCA, IPCA-15, PIB, PNAD, PMC, PMS, produção industrial.
-//     Só data e hora, sem consenso. A hora vem em UTC (IPCA aparece como 12:00 = 9h de Brasília).
+//     A hora vem em UTC (IPCA aparece como 12:00 = 9h de Brasília). Consenso do Focus onde existe
+//     (IPCA, desemprego e Selic) — ver enriquecerBrasil().
 //   • Banco Central (calendários .ics oficiais): reuniões do Copom, atas, Focus, IBC-Br,
 //     Relatório de Política Monetária e estatísticas fiscais. Horário de Brasília no próprio .ics.
 //
@@ -47,7 +48,8 @@ const FF_IMPORTANCIA = { High: 'alta', Medium: 'media', Low: 'baixa', Holiday: '
 async function forexFactory() {
   const d = await buscar('https://nfs.faireconomy.media/ff_calendar_thisweek.json');
   if (!Array.isArray(d)) throw new Error('formato inesperado');
-  return d.filter((e) => FF_PAIS[e.country]).map((e) => {
+  // Feriados (impact "Holiday") ficam de fora — pedido do Daniel, 21/12/2026.
+  return d.filter((e) => FF_PAIS[e.country] && e.impact !== 'Holiday').map((e) => {
     const quando = new Date(e.date);
     if (Number.isNaN(quando.getTime())) return null;
     // Feriado e evento "dia todo" vêm com hora 00:00 de Nova York — não é um horário real.
@@ -112,7 +114,16 @@ async function ibge(deMs, ateMs) {
     if (prod[0] === 'PIB trimestral' && x.mes_referencia_fim > 0) {
       titulo += ` (${Math.ceil(x.mes_referencia_fim / 3)}T${String(x.ano_referencia_fim).slice(-2)})`;
     }
-    return { quando: quando.toISOString(), semHora: false, pais: 'BR', titulo, importancia: prod[1], consenso: null, anterior: null, fonte: 'IBGE' };
+    const ev = { quando: quando.toISOString(), semHora: false, pais: 'BR', titulo, importancia: prod[1], consenso: null, anterior: null, fonte: 'IBGE' };
+    // IPCA e PNAD saem no mês seguinte ao de referência (IPCA de 12/01 = dezembro; PNAD de 29/12 =
+    // trimestre móvel até novembro). A API do IBGE manda o mês de referência zerado (0/0), então
+    // deriva da data — é o que o Focus usa como "DataReferencia".
+    const tipo = prod[0] === 'IPCA' ? 'ipca' : prod[0].startsWith('PNAD') ? 'desocupacao' : null;
+    if (tipo) {
+      const ref = new Date(Date.UTC(+m[3], +m[2] - 2, 1));
+      ev.focus = { tipo, ref: `${String(ref.getUTCMonth() + 1).padStart(2, '0')}/${ref.getUTCFullYear()}` };
+    }
+    return ev;
   }).filter(Boolean);
 }
 
@@ -150,7 +161,9 @@ async function bancoCentral(deMs, ateMs) {
       // à noite — fica só o dia cujo dia anterior também está na lista.
       const chave = (x) => Date.UTC(x.a, x.me - 1, x.d);
       const dias = new Set(datas.map(chave));
-      datas = datas.filter((x) => dias.has(chave(x) - DIA));
+      datas = datas.filter((x) => dias.has(chave(x) - DIA)).sort((p, q) => chave(p) - chave(q));
+      const contagem = {};
+      for (const x of datas) { contagem[x.a] = (contagem[x.a] || 0) + 1; x.reuniao = `R${contagem[x.a]}/${x.a}`; }
     }
     for (const x of datas) {
       const copom = lista === 'Reuniões do Copom';
@@ -159,14 +172,87 @@ async function bancoCentral(deMs, ateMs) {
       const quando = new Date(Date.UTC(x.a, x.me - 1, x.d, (copom ? 18 : x.h) - BRT, copom ? 0 : x.mi));
       const ms = quando.getTime();
       if (ms < deMs || ms > ateMs) continue;
-      eventos.push({
+      const ev = {
         quando: quando.toISOString(), semHora: copom, horaTexto: copom ? 'após 18h' : undefined,
         pais: 'BR', titulo, importancia, consenso: null, anterior: null, fonte: 'Banco Central',
-      });
+      };
+      if (copom) {
+        ev.titulo = `${titulo} (${x.reuniao})`;
+        ev.focus = { tipo: 'selic', reuniao: x.reuniao, dia: `${x.a}-${String(x.me).padStart(2, '0')}-${String(x.d).padStart(2, '0')}` };
+      }
+      eventos.push(ev);
     }
   });
   if (falhas.length === BCB_LISTAS.length) throw new Error(falhas[0]);
   return { eventos, falhas };
+}
+
+// ── Focus (consenso do Brasil) + séries do BC (anterior) ───────────────────────────────────
+// Consenso = MEDIANA do Focus (API Olinda do BC), na pesquisa mais recente pra aquela referência:
+//   IPCA (mês), Taxa de desocupação (mês do fim do trimestre móvel), Selic (reunião "R1/2027").
+// Anterior = último número oficial ANTES da referência, das séries SGS do BC:
+//   433 = IPCA mensal · 24369 = desocupação PNAD · 432 = meta Selic (diária, vigente).
+// Os outros eventos do Brasil (IPCA-15, PIM, PMC, PMS, IBC-Br…) não têm projeção no Focus.
+const OLINDA = 'https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/';
+const FOCUS_INDICADOR = { ipca: 'IPCA', desocupacao: 'Taxa de desocupação' };
+const SGS_SERIE = { ipca: 433, desocupacao: 24369, selic: 432 };
+const CASAS = { ipca: 2, desocupacao: 1, selic: 2 };
+const fmtPct = (v, casas) => `${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
+const dataBr = (iso) => iso.split('-').reverse().join('/'); // 2026-12-18 → 18/12/2026
+
+async function focusMediana(f) {
+  const filtro = f.tipo === 'selic'
+    ? `baseCalculo eq 0 and Reuniao eq '${f.reuniao}'`
+    : `Indicador eq '${FOCUS_INDICADOR[f.tipo]}' and baseCalculo eq 0 and DataReferencia eq '${f.ref}'`;
+  const ent = f.tipo === 'selic' ? 'ExpectativasMercadoSelic' : 'ExpectativaMercadoMensais';
+  const d = await buscar(`${OLINDA}${ent}?$filter=${encodeURIComponent(filtro)}&$orderby=${encodeURIComponent('Data desc')}&$top=1&$format=json`);
+  return d?.value?.[0] || null;
+}
+
+// A API SGS às vezes responde 304/corpo vazio (visto em 21/12/2026) — o parâmetro extra evita cache.
+async function sgsUltimos(serie, n) {
+  const d = await buscar(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados/ultimos/${n}?formato=json&_=${Date.now()}`);
+  if (!Array.isArray(d)) throw new Error('SGS sem dados');
+  return d.map((x) => { const [dd, mm, aa] = x.data.split('/'); return { dia: `${aa}-${mm}-${dd}`, valor: parseFloat(x.valor) }; });
+}
+
+async function enriquecerBrasil(eventos) {
+  const alvos = eventos.filter((e) => e.focus);
+  if (!alvos.length) return [];
+  const tipos = [...new Set(alvos.map((e) => e.focus.tipo))];
+  // Selic: a série 432 é diária e já traz dias futuros (meta vigente até a próxima reunião).
+  const series = Object.fromEntries(await Promise.all(tipos.map(async (t) => {
+    try { return [t, await sgsUltimos(SGS_SERIE[t], t === 'selic' ? 20 : 6)]; } catch { return [t, null]; } // a API aceita no máximo 20
+  })));
+  const falhas = [];
+  await Promise.all(alvos.map(async (e) => {
+    const f = e.focus;
+    try {
+      const m = await focusMediana(f);
+      if (m?.Mediana != null) {
+        e.consenso = fmtPct(m.Mediana, CASAS[f.tipo]);
+        e.consensoNota = `mediana do Focus de ${dataBr(m.Data)} · ${m.numeroRespondentes} respostas`;
+        e.fonte += ` · Focus ${dataBr(m.Data).slice(0, 5)}`;
+      }
+    } catch (err) { falhas.push(err.message); }
+    const serie = series[f.tipo];
+    if (serie) {
+      // Último valor ANTES da referência: pro IPCA de dezembro, o de novembro; pra Selic, a meta
+      // vigente na véspera da reunião.
+      let ant;
+      if (f.tipo === 'selic') ant = serie.filter((x) => x.dia < f.dia).pop();
+      else {
+        // Só o mês IMEDIATAMENTE anterior. Se ele ainda não saiu (ex.: PNAD de janeiro, quando a de
+        // dezembro ainda vai ser divulgada), fica em branco — mostrar o de 2 meses antes enganaria.
+        const r = new Date(Date.UTC(+f.ref.slice(3), +f.ref.slice(0, 2) - 2, 1));
+        const esperado = `${r.getUTCFullYear()}-${String(r.getUTCMonth() + 1).padStart(2, '0')}-01`;
+        ant = serie.find((x) => x.dia === esperado);
+      }
+      if (ant && Number.isFinite(ant.valor)) e.anterior = fmtPct(ant.valor, CASAS[f.tipo]);
+    }
+  }));
+  for (const e of alvos) delete e.focus;
+  return falhas.length ? [`Focus: ${falhas.length} consulta(s) falharam (${falhas[0]}).`] : [];
 }
 
 // ── Junta tudo ─────────────────────────────────────────────────────────────────────────────
@@ -208,8 +294,10 @@ async function montar() {
     throw new Error(avisos.join(' · '));
   }
 
+  eventos = eventos.filter((e) => { const ms = Date.parse(e.quando); return ms >= deMs && ms <= ateMs; });
+  try { avisos.push(...await enriquecerBrasil(eventos)); }
+  catch (e) { avisos.push(`Consenso do Focus indisponível agora: ${e.message}`); eventos.forEach((x) => delete x.focus); }
   eventos = eventos
-    .filter((e) => { const ms = Date.parse(e.quando); return ms >= deMs && ms <= ateMs; })
     .sort((a, b) => Date.parse(a.quando) - Date.parse(b.quando));
 
   return {

@@ -1363,7 +1363,7 @@
  </div>
  <div id="cal-avisos"></div>
  <div id="cal-lista"><div class="row"><div class="rname dim2">carregando…</div></div></div>
- <div class="cal-rodape">Horários de Brasília. EUA e Zona do Euro: Forex Factory (consenso e anterior; o resultado não vem nessa fonte, e ela só publica a semana corrente). Brasil: calendários oficiais do IBGE e do Banco Central (só data e hora, sem consenso).</div>
+ <div class="cal-rodape">Horários de Brasília. EUA e Zona do Euro: Forex Factory (consenso e anterior; o resultado não vem nessa fonte, e ela só publica a semana corrente). Brasil: calendários oficiais do IBGE e do Banco Central; consenso = mediana do Relatório Focus (IPCA, desemprego e Selic — os outros indicadores não têm projeção no Focus) e anterior = último dado oficial do BC.</div>
  </div>
 </div><!-- /tab-calendario -->
 
@@ -5353,7 +5353,7 @@ function renderCalendario() {
  const agora = Date.now();
  const hoje = calChaveDia(new Date(agora));
  const amanha = calChaveDia(new Date(agora + 86400000));
- const passaImp = (imp) => imp === 'feriado' || calImp === 'todas' || imp === 'alta' || (calImp === 'media' && imp === 'media');
+ const passaImp = (imp) => calImp === 'todas' || imp === 'alta' || (calImp === 'media' && imp === 'media');
 
  const eventos = calDados.eventos.filter(e => calPaises.has(e.pais) && passaImp(e.importancia));
  const diasPassados = new Set(eventos.map(e => calChaveDia(new Date(e.quando))).filter(k => k < hoje));
@@ -5407,7 +5407,7 @@ function renderCalendario() {
  ${hora}
  <div class="cal-pais ${e.pais.toLowerCase()}" title="${escapeHtml(CAL_NOME_PAIS[e.pais] || e.pais)}">${escapeHtml(CAL_SIGLA[e.pais] || e.pais)}</div>
  <div class="cal-tit"><span class="cal-imp ${e.importancia}" title="${impTxt}"></span><span>${escapeHtml(e.titulo)}</span><span class="cal-fonte">${escapeHtml(e.fonte)}</span></div>
- <div class="cal-num">${e.consenso ? `<span class="r">cons. </span>${escapeHtml(e.consenso)}` : ''}</div>
+ <div class="cal-num"${e.consensoNota ? ` title="${escapeHtml(e.consensoNota)}"` : ''}>${e.consenso ? `<span class="r">cons. </span>${escapeHtml(e.consenso)}` : ''}</div>
  <div class="cal-num">${e.anterior ? `<span class="r">ant. </span>${escapeHtml(e.anterior)}` : ''}</div>
  </div>`;
  }
