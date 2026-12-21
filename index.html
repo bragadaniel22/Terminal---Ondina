@@ -434,6 +434,63 @@
  .pm-linha > :nth-child(4) { display: none; }
  }
 
+ /* CALENDÁRIO ECONÔMICO */
+ .cal-filtros { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+ .cal-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+ .cal-rot { font-family: var(--sans); font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin-right: 3px; }
+ /* Classe própria (não .range-btn): loadPortfolio() mexe em todo .range-btn da página. */
+ .cal-chip {
+ padding: 4px 10px; font-family: var(--sans); font-size: 11px; font-weight: 600;
+ color: var(--dim); background: var(--page); border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+ }
+ .cal-chip.active { color: #fff; background: var(--ink); }
+ .cal-chip:hover:not(.active) { color: var(--ink); background: var(--border); }
+ #cal-avisos .cal-aviso { margin: 8px 14px 0; padding: 6px 10px; font-family: var(--sans); font-size: 11px; color: #92400e; background: #fef3c7; border-radius: 6px; }
+ .cal-passado-tog { padding: 8px 14px; font-family: var(--sans); font-size: 11px; color: var(--accent); cursor: pointer; border-bottom: 1px solid var(--border); }
+ .cal-dia {
+ padding: 14px 14px 6px; font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--bright);
+ border-bottom: 1px solid var(--border); background: var(--page);
+ }
+ .cal-tag { display: inline-block; margin-left: 8px; font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; vertical-align: 1px; }
+ .cal-tag.hoje { background: var(--ink); color: #fff; }
+ .cal-tag.amanha { background: var(--accent-soft-2); color: var(--accent); }
+ .cal-linha {
+ display: grid; grid-template-columns: 70px 46px 1fr 96px 96px; align-items: center; gap: 8px;
+ padding: 8px 14px; border-bottom: 1px solid var(--border);
+ }
+ .cal-linha.cab { padding-top: 6px; padding-bottom: 6px; font-family: var(--sans); font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+ .cal-linha.cab > :nth-child(n+4) { text-align: right; }
+ .cal-linha.passado { opacity: .5; }
+ .cal-linha.alta .cal-tit { font-weight: 700; color: var(--bright); }
+ .cal-linha.feriado .cal-tit { font-style: italic; color: var(--dim); }
+ .cal-hora { font-family: var(--mono); font-size: 12px; color: var(--text); }
+ .cal-hora.texto { font-family: var(--sans); font-size: 10.5px; color: var(--dim); }
+ .cal-pais { font-family: var(--sans); font-size: 9.5px; font-weight: 700; text-align: center; padding: 2px 0; border-radius: 4px; background: var(--page); color: var(--text); border: 1px solid var(--border); }
+ .cal-pais.br { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+ .cal-pais.us { background: var(--accent-soft-2); color: var(--accent); border-color: transparent; }
+ .cal-pais.eu { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+ .cal-tit { font-family: var(--sans); font-size: 12.5px; color: var(--text); display: flex; align-items: center; gap: 8px; min-width: 0; }
+ .cal-imp { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; }
+ .cal-imp.alta { background: #d92d3f; }
+ .cal-imp.media { background: #f59e0b; }
+ .cal-imp.feriado { background: transparent; border: 1px solid var(--dim); }
+ .cal-fonte { font-size: 9.5px; color: var(--dim); white-space: nowrap; }
+ .cal-num { font-family: var(--mono); font-size: 12px; text-align: right; color: var(--text); }
+ .cal-num .r { display: none; }
+ .cal-agora { display: flex; align-items: center; gap: 8px; padding: 2px 14px; font-family: var(--mono); font-size: 10px; font-weight: 700; color: #d92d3f; }
+ .cal-agora::after { content: ''; flex: 1; height: 1px; background: #d92d3f; opacity: .5; }
+ .cal-nota { padding: 10px 14px; font-family: var(--sans); font-size: 11px; color: var(--dim); background: var(--page); border-bottom: 1px solid var(--border); }
+ .cal-vazio { padding: 18px 14px; font-family: var(--sans); font-size: 12px; color: var(--dim); }
+ .cal-rodape { padding: 10px 14px; font-family: var(--sans); font-size: 10px; color: var(--dim); }
+ @media (max-width: 640px) {
+ .cal-linha { grid-template-columns: 54px 40px 1fr; row-gap: 2px; }
+ .cal-linha.cab { display: none; }
+ .cal-num { grid-column: 3; text-align: left; font-size: 10.5px; color: var(--dim); }
+ .cal-num .r { display: inline; font-family: var(--sans); }
+ .cal-num:empty { display: none; }
+ .cal-fonte { display: none; }
+ }
+
  /* FICHA DA EMPRESA */
  .co-box { width: min(900px, 94vw); max-height: 88vh; overflow-y: auto; }
  .co-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 2px; }
@@ -752,6 +809,7 @@
  <button class="tab-btn" data-tab="heatmap" onclick="switchTab(this)">HEATMAP</button>
  <button class="tab-btn" data-tab="ainews" onclick="switchTab(this)">NOTÍCIAS</button>
  <button class="tab-btn" data-tab="bonds" onclick="switchTab(this)">BONDS</button>
+ <button class="tab-btn" data-tab="calendario" onclick="switchTab(this)">CALENDÁRIO</button>
 </nav>
 
 <div id="tab-indices" class="tab-panel active">
@@ -1285,6 +1343,29 @@
  </div>
  </div>
 </div><!-- /tab-ainews -->
+
+<div id="tab-calendario" class="tab-panel">
+ <div class="card card-wide">
+ <div class="card-head">
+ <h2>Calendário Econômico</h2>
+ <div style="display:flex; gap:10px; align-items:center;">
+ <span>Forex Factory · IBGE · Banco Central</span>
+ <span class="sources-link" onclick="loadCalendario(true)">atualizar</span>
+ </div>
+ </div>
+ <div class="cal-filtros">
+ <div class="cal-grupo"><span class="cal-rot">Importância</span>
+ <button type="button" class="cal-chip" data-imp="alta" onclick="calFiltroImp('alta')">Alta</button>
+ <button type="button" class="cal-chip active" data-imp="media" onclick="calFiltroImp('media')">Média e alta</button>
+ <button type="button" class="cal-chip" data-imp="todas" onclick="calFiltroImp('todas')">Todas</button>
+ </div>
+ <div class="cal-grupo"><span class="cal-rot">Países</span><span id="cal-paises"></span></div>
+ </div>
+ <div id="cal-avisos"></div>
+ <div id="cal-lista"><div class="row"><div class="rname dim2">carregando…</div></div></div>
+ <div class="cal-rodape">Horários de Brasília. EUA e Zona do Euro: Forex Factory (consenso e anterior; o resultado não vem nessa fonte, e ela só publica a semana corrente). Brasil: calendários oficiais do IBGE e do Banco Central (só data e hora, sem consenso).</div>
+ </div>
+</div><!-- /tab-calendario -->
 
 <div id="tab-bonds" class="tab-panel">
 <div class="grid" style="grid-template-columns: 1fr;">
@@ -2755,6 +2836,7 @@ let heatmapLoaded = false;
 let etfLoaded = false;
 let aiNewsLoaded = false;
 let bondsLoaded = false;
+let calLoaded = false;
 function switchTab(btn) {
  const name = btn.dataset.tab;
  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -2767,6 +2849,7 @@ function switchTab(btn) {
  if (name === 'heatmap' && !heatmapLoaded) { heatmapLoaded = true; loadHeatmap(); }
  if (name === 'ainews' && !aiNewsLoaded) { aiNewsLoaded = true; loadAiNews(); }
  if (name === 'bonds' && !bondsLoaded) { bondsLoaded = true; loadBonds(); }
+ if (name === 'calendario' && !calLoaded) { calLoaded = true; loadCalendario(); }
 }
 
 let closeReportLoaded = false;
@@ -5201,6 +5284,136 @@ async function loadSingleNames() {
  setV(val, 'ERRO', 'err'); console.error(t, priceRes.reason);
  }
  }));
+}
+
+// ── Calendário Econômico (aba CALENDÁRIO) ─────────────────────────────────────
+// Sob demanda: busca /api/calendario ao abrir a aba (e no "atualizar"). Os filtros só redesenham
+// a lista a partir do que já veio — não fazem nova busca. Horários sempre de Brasília, mesmo se o
+// computador estiver em outro fuso.
+// Só os três que o Daniel acompanha (21/12/2026). O servidor também só manda esses.
+const CAL_PAISES = [['BR', 'BR', 'Brasil'], ['US', 'EUA', 'EUA'], ['EU', 'EUR', 'Zona do Euro']];
+const CAL_SIGLA = Object.fromEntries(CAL_PAISES.map(([c, s]) => [c, s]));
+const CAL_NOME_PAIS = Object.fromEntries(CAL_PAISES.map(([c, , n]) => [c, n]));
+const CAL_FUSO = 'America/Sao_Paulo';
+const calFmtDia = new Intl.DateTimeFormat('pt-BR', { timeZone: CAL_FUSO, year: 'numeric', month: '2-digit', day: '2-digit' });
+const calFmtHora = new Intl.DateTimeFormat('pt-BR', { timeZone: CAL_FUSO, hour: '2-digit', minute: '2-digit' });
+const calFmtTitulo = new Intl.DateTimeFormat('pt-BR', { timeZone: CAL_FUSO, weekday: 'long', day: '2-digit', month: '2-digit' });
+// Chave do dia em Brasília, ordenável: "2026-12-21".
+const calChaveDia = (d) => { const [dd, mm, aa] = calFmtDia.format(d).split('/'); return `${aa}-${mm}-${dd}`; };
+
+let calDados = null;
+let calImp = 'media'; // 'alta' | 'media' (média e alta) | 'todas'
+let calPaises = new Set(CAL_PAISES.map(([c]) => c));
+let calMostrarPassado = false;
+let calTimer = null;
+
+function calRenderPaises() {
+ document.getElementById('cal-paises').innerHTML = CAL_PAISES.map(([c, , nome]) =>
+ `<button type="button" class="cal-chip${calPaises.has(c) ? ' active' : ''}" onclick="calTogglePais('${c}')">${escapeHtml(nome)}</button>`).join(' ');
+}
+function calTogglePais(c) {
+ if (calPaises.has(c)) calPaises.delete(c); else calPaises.add(c);
+ calRenderPaises();
+ renderCalendario();
+}
+function calFiltroImp(v) {
+ calImp = v;
+ document.querySelectorAll('#tab-calendario [data-imp]').forEach(b => b.classList.toggle('active', b.dataset.imp === v));
+ renderCalendario();
+}
+function calTogglePassado() { calMostrarPassado = !calMostrarPassado; renderCalendario(); }
+
+async function loadCalendario(forcar) {
+ const lista = document.getElementById('cal-lista');
+ calRenderPaises();
+ if (!calDados || forcar) lista.innerHTML = '<div class="cal-vazio">carregando calendário…</div>';
+ try {
+ const r = await apiFetch('/api/calendario' + (forcar ? '?force=1' : ''), 30000);
+ const d = await r.json();
+ if (d.error) throw new Error(d.error);
+ calDados = d;
+ renderCalendario();
+ } catch (e) {
+ console.error('calendário', e);
+ const motivo = e.name === 'AbortError' ? 'demorou mais de 30 s para responder' : e.message;
+ if (!calDados) lista.innerHTML = `<div class="cal-vazio">Não consegui carregar o calendário (${escapeHtml(motivo)}). Tente "atualizar" daqui a pouco.</div>`;
+ }
+ // Redesenha a cada minuto (o que já passou fica apagado, a linha "agora" anda) — só com a aba aberta.
+ if (!calTimer) calTimer = setInterval(() => {
+ if (document.getElementById('tab-calendario').classList.contains('active')) renderCalendario();
+ }, 60000);
+}
+
+function renderCalendario() {
+ if (!calDados) return;
+ const lista = document.getElementById('cal-lista');
+ document.getElementById('cal-avisos').innerHTML = (calDados.avisos || [])
+ .map(a => `<div class="cal-aviso">⚠ ${escapeHtml(a)}</div>`).join('');
+
+ const agora = Date.now();
+ const hoje = calChaveDia(new Date(agora));
+ const amanha = calChaveDia(new Date(agora + 86400000));
+ const passaImp = (imp) => imp === 'feriado' || calImp === 'todas' || imp === 'alta' || (calImp === 'media' && imp === 'media');
+
+ const eventos = calDados.eventos.filter(e => calPaises.has(e.pais) && passaImp(e.importancia));
+ const diasPassados = new Set(eventos.map(e => calChaveDia(new Date(e.quando))).filter(k => k < hoje));
+
+ // Agrupa por dia (de Brasília), já vem ordenado por horário.
+ const porDia = new Map();
+ for (const e of eventos) {
+ const k = calChaveDia(new Date(e.quando));
+ if (k < hoje && !calMostrarPassado) continue;
+ if (!porDia.has(k)) porDia.set(k, []);
+ porDia.get(k).push(e);
+ }
+ // Hoje aparece sempre, mesmo sem evento — pra ficar claro que o dia está "limpo" com esses filtros.
+ if (!porDia.has(hoje)) porDia.set(hoje, []);
+ const dias = [...porDia.keys()].sort();
+
+ // A partir de quando só sobra Brasil (o Forex Factory publica uma semana por vez).
+ const temInternacional = [...calPaises].some(c => c !== 'BR');
+ const fimGlobal = calDados.globalAte ? calChaveDia(new Date(calDados.globalAte)) : null;
+ let notaGlobalFeita = false;
+
+ let html = '';
+ if (diasPassados.size) {
+ html += `<div class="cal-passado-tog" onclick="calTogglePassado()">${calMostrarPassado ? '▾ esconder os dias anteriores' : `▸ ver os dias anteriores (${diasPassados.size})`}</div>`;
+ }
+ html += `<div class="cal-linha cab"><div>Hora</div><div></div><div>Evento</div><div>Consenso</div><div>Anterior</div></div>`;
+
+ for (const k of dias) {
+ const evs = porDia.get(k);
+ if (temInternacional && fimGlobal && k > fimGlobal && !notaGlobalFeita) {
+ notaGlobalFeita = true;
+ html += `<div class="cal-nota">Daqui em diante, só eventos do Brasil: a fonte de EUA e Zona do Euro (Forex Factory) publica uma semana por vez. A próxima semana aparece a partir de domingo.</div>`;
+ }
+ const tag = k === hoje ? '<span class="cal-tag hoje">hoje</span>' : k === amanha ? '<span class="cal-tag amanha">amanhã</span>' : '';
+ html += `<div class="cal-dia">${escapeHtml(calFmtTitulo.format(evs.length ? new Date(evs[0].quando) : new Date(agora)))}${tag}</div>`;
+ if (!evs.length) { html += '<div class="cal-vazio">Nenhum evento hoje com esses filtros.</div>'; continue; }
+ let agoraFeito = k !== hoje;
+ for (const e of evs) {
+ const ms = Date.parse(e.quando);
+ // Evento sem hora (feriado, Copom "após 18h") só conta como passado quando o dia acabou.
+ const passado = e.semHora ? k < hoje : ms < agora;
+ if (!agoraFeito && !passado) {
+ agoraFeito = true;
+ html += `<div class="cal-agora">agora · ${calFmtHora.format(new Date(agora))}</div>`;
+ }
+ const hora = e.horaTexto ? `<div class="cal-hora texto">${escapeHtml(e.horaTexto)}</div>`
+ : e.semHora ? '<div class="cal-hora texto">dia todo</div>'
+ : `<div class="cal-hora">${calFmtHora.format(new Date(ms))}</div>`;
+ const impTxt = { alta: 'alta importância', media: 'média importância', baixa: 'baixa importância', feriado: 'feriado' }[e.importancia] || '';
+ html += `<div class="cal-linha ${e.importancia}${passado ? ' passado' : ''}">
+ ${hora}
+ <div class="cal-pais ${e.pais.toLowerCase()}" title="${escapeHtml(CAL_NOME_PAIS[e.pais] || e.pais)}">${escapeHtml(CAL_SIGLA[e.pais] || e.pais)}</div>
+ <div class="cal-tit"><span class="cal-imp ${e.importancia}" title="${impTxt}"></span><span>${escapeHtml(e.titulo)}</span><span class="cal-fonte">${escapeHtml(e.fonte)}</span></div>
+ <div class="cal-num">${e.consenso ? `<span class="r">cons. </span>${escapeHtml(e.consenso)}` : ''}</div>
+ <div class="cal-num">${e.anterior ? `<span class="r">ant. </span>${escapeHtml(e.anterior)}` : ''}</div>
+ </div>`;
+ }
+ if (!agoraFeito) html += `<div class="cal-agora">agora · ${calFmtHora.format(new Date(agora))}</div>`;
+ }
+ lista.innerHTML = html;
 }
 
 // ── Main ──────────────────────────────────────────────────────────────────────
