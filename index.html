@@ -1013,6 +1013,11 @@
  <div class="rright"><div class="rval" id="us02y-val">…</div><div class="rchg" id="us02y-chg">—</div></div>
  </div>
 
+ <div class="row row-click" onclick="openChart('^FVX','T-Note 5 Anos')">
+ <div><div class="rname">T-NOTE 5 ANOS</div><div class="rsub" id="fvx-sub">^FVX · Tesouro EUA</div></div>
+ <div class="rright"><div class="rval" id="fvx-val">…</div><div class="rchg" id="fvx-chg">—</div></div>
+ </div>
+
  <div class="row row-click" onclick="openChart('^TNX','T-Note 10 Anos')">
  <div><div class="rname">T-NOTE 10 ANOS</div><div class="rsub" id="tnx-sub">^TNX · Tesouro EUA</div></div>
  <div class="rright"><div class="rval" id="tnx-val">…</div><div class="rchg" id="tnx-chg">—</div></div>
@@ -1634,7 +1639,7 @@
  </div>
  <div class="sources-section">
  <h3>Juros Globais</h3>
- <p><strong>Fed Funds Rate</strong>: proxy via T-Bill 3M (Yahoo Finance ^IRX). <strong>Taxa BCE</strong>: API oficial do Banco Central Europeu. <strong>T-Note 2 Anos</strong>: CNBC, com TradingView de fallback — Yahoo Finance não tem um ticker líquido pra esse yield. <strong>T-Note 10 Anos</strong>: Yahoo Finance (^TNX).</p>
+ <p><strong>Fed Funds Rate</strong>: proxy via T-Bill 3M (Yahoo Finance ^IRX). <strong>Taxa BCE</strong>: API oficial do Banco Central Europeu. <strong>T-Note 2 Anos</strong>: CNBC, com TradingView de fallback — Yahoo Finance não tem um ticker líquido pra esse yield. <strong>T-Note 5 Anos</strong> e <strong>T-Note 10 Anos</strong>: Yahoo Finance (^FVX e ^TNX).</p>
  </div>
  <div class="sources-section">
  <h3>Commodities &amp; Cripto</h3>
@@ -2110,10 +2115,19 @@ async function loadJuros() {
  }
  })(),
  (async () => {
+ // T-Note 5Y — mesmo esquema do 10Y: o Yahoo tem o índice ^FVX, com histórico bom.
+ try {
+ const data = await yahoo('^FVX');
+ renderYahooYield('fvx', data, '^FVX · Tesouro EUA');
+ } catch (e) {
+ setV('fvx-val', 'ERRO', 'err'); console.error('FVX', e);
+ }
+ })(),
+ (async () => {
  // T-Note 10Y
  try {
  const data = await yahoo('^TNX');
- renderMkt('tnx-val', 'tnx-chg', 'tnx-sub', data, 2, '^TNX · Tesouro EUA', '%');
+ renderYahooYield('tnx', data, '^TNX · Tesouro EUA');
  } catch (e) {
  setV('tnx-val', 'ERRO', 'err'); console.error('TNX', e);
  }
@@ -2227,6 +2241,17 @@ function renderOneDI(d, fromCache, pfx, symbol) {
 // fallback pro TradingView se a CNBC cair (api/treasury.js) — igual ao padrão B3-depois-
 // TradingView do DI Futuro, o rótulo só menciona TradingView quando o fallback é usado de
 // verdade. Sem tag de data — nenhuma das duas fontes devolve horário do último negócio aqui.
+// T-Notes de 5 e 10 anos (Yahoo ^FVX/^TNX): mesmo visual da de 2 anos — valor em destaque e
+// variação em PONTOS PERCENTUAIS. O Yahoo manda a variação em % relativo (−0,02% sobre 4,85%),
+// que não serve pra juros; o fechamento anterior sai da própria variação: ant = preço/(1+chg/100).
+function renderYahooYield(pfx, data, baseSub) {
+ renderMkt(pfx + '-val', pfx + '-chg', pfx + '-sub', data, 2, baseSub, '%'); // subtítulo, data, cadeado
+ setV(pfx + '-val', num(data.price, 2) + '%', 'hl');
+ const chgPp = (data.price != null && data.chg != null) ? data.price - data.price / (1 + data.chg / 100) : null;
+ const r = chgPp != null ? (Math.round(chgPp * 100) / 100) || 0 : null; // || 0 evita "-0,00"
+ setC(pfx + '-chg', r == null ? '% a.a.' : (r > 0 ? '+' : '') + num(r, 2) + ' pp', '');
+}
+
 function renderTreasuryYield(d, fromCache, pfx) {
  const chgPp = (d.prevClose != null && d.price != null) ? d.price - d.prevClose : null;
  setV(pfx+'-val', num(d.price, 2)+'%', 'hl');
@@ -4203,6 +4228,7 @@ const CLOSE_REPORT_CONFIG = [
  // mesmo endpoint/protocolo já usado pro histórico do DI Futuro. O de 10 anos (^TNX) já tem
  // histórico bom no Yahoo, sem motivo pra trocar de fonte.
  { section: 'Renda fixa', region: 'Estados Unidos', kind: 'tv-yield', tvSymbol: 'TVC:US02Y', label: 'TREASURY 2 ANOS', unit: 'bps' },
+ { section: 'Renda fixa', region: 'Estados Unidos', kind: 'yahoo-yield', ticker: '^FVX', label: 'TREASURY 5 ANOS', unit: 'bps' },
  { section: 'Renda fixa', region: 'Estados Unidos', kind: 'yahoo-yield', ticker: '^TNX', label: 'TREASURY 10 ANOS', unit: 'bps' },
  { section: 'Bolsa', region: 'Brasil', kind: 'yahoo', ticker: '^BVSP', label: 'IBOVESPA', unit: 'pct', decimals: 0 },
  { section: 'Bolsa', region: 'Estados Unidos', kind: 'yahoo', ticker: '^GSPC', label: 'S&P 500', unit: 'pct', decimals: 2 },
